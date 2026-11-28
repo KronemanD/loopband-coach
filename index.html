@@ -70,7 +70,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 
 <div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.12 (28-11 17:47)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.13 (28-11 17:54)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -444,7 +444,8 @@ const SNEL_FORMATEN = {
 const SLOTS = 20;
 function maakProgramma(stappen) {
   if (!stappen.length) return { fout: "Geen stappen." };
-  if (stappen.length > SLOTS) return { fout: "Te veel stappen (" + stappen.length + "); de console kan er hooguit " + SLOTS + " aan." };
+  // Blok 1 voert de DTM3500i niet uit (hij start op 0,8 km/u, getest 28-11); daarom een aanloopblok.
+  if (stappen.length > SLOTS - 1) return { fout: "Te veel stappen (" + stappen.length + "); de console kan er hooguit " + (SLOTS - 1) + " aan." };
   const slots = [];
   for (const s of stappen) {
     if (s.sec == null) return { fout: "Stap '" + s.naam + "' is niet op tijd; de console kent alleen blokken op tijd." };
@@ -459,10 +460,15 @@ function maakProgramma(stappen) {
     totaal += extra;
     opmerking = "Laatste stap " + extra + " s verlengd tot een hele minuut.";
   }
-  // Langste blok splitsen tot er 20 zijn (grenzen en doelen blijven gelijk).
+  // Aanloopblok van 3 s met de doelen van stap 1, afgehaald van stap 1 (totaal blijft gelijk).
+  const AANLOOP = 3;
+  if (slots[0].sec < AANLOOP + 3) return { fout: "Eerste stap is te kort (minimaal " + (AANLOOP + 3) + " s)." };
+  slots[0].sec -= AANLOOP;
+  slots.unshift({ ...slots[0], sec: AANLOOP, aanloop: true });
+  // Langste blok splitsen tot er 20 zijn (grenzen en doelen blijven gelijk; aanloop niet).
   while (slots.length < SLOTS) {
-    let i = 0;
-    slots.forEach((s, j) => { if (s.sec > slots[i].sec) i = j; });
+    let i = 1;
+    slots.forEach((s, j) => { if (j > 0 && s.sec > slots[i].sec) i = j; });
     if (slots[i].sec < 2) return { fout: "Training te kort om in 20 blokken te verdelen." };
     const a = Math.floor(slots[i].sec / 2);
     slots.splice(i, 1, { ...slots[i], sec: slots[i].sec - a }, { ...slots[i], sec: a });
@@ -495,12 +501,13 @@ function testProgramma() {
   return { slots, minuten: 2, opmerking: "" };
 }
 
-// Uitgebreide test: 4 minuten, 20 blokken van 12 s, snelheid 2,0-4,0 km/u en helling 0-3%.
-const TEST_SNEL = [2.0, 2.5, 3.0, 3.5, 4.0, 3.5, 3.0, 2.5, 2.0, 2.5, 3.0, 3.5, 4.0, 3.0, 2.0, 3.0, 4.0, 3.0, 2.5, 2.0];
-const TEST_HELL = [0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 1, 1, 0, 0, 1, 2, 3, 2, 1, 0];
-function testProgrammaLang() {
-  return { slots: TEST_SNEL.map((k, i) => ({ sec: 12, kmh: k, helling: TEST_HELL[i] })), minuten: 4, opmerking: "", isTest: true };
+// Uitgebreide test: 4 minuten, 19 blokken (+ aanloop), snelheid 2,0-4,0 km/u en helling 0-3%.
+const TEST_SNEL = [2.0, 2.5, 3.0, 3.5, 4.0, 3.5, 3.0, 2.5, 2.0, 2.5, 3.0, 3.5, 4.0, 3.0, 2.0, 3.0, 4.0, 3.0, 2.5];
+const TEST_HELL = [0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 1, 1, 0, 0, 1, 2, 3, 2, 1];
+function testStappen() {
+  return TEST_SNEL.map((k, i) => ({ naam: "Blok " + (i + 1) + ": " + komma(k) + " km/u, helling " + TEST_HELL[i] + "%", sec: i === TEST_SNEL.length - 1 ? 24 : 12, kmh: k, helling: TEST_HELL[i], ronde: "" }));
 }
+function testProgrammaLang() { return maakProgramma(testStappen()); }
 // Automatische controle: per blok de laatste meting (laatste 3 s van het blok) vergelijken met het doel.
 const controle = {
   actief: null, metingen: [],
@@ -523,19 +530,21 @@ const controle = {
     const p = this.actief; if (!p) return;
     this.actief = null;
     let snelGoed = 0, hellGoed = 0, gemeten = 0;
+    const echt = p.slots.filter((s) => !s.aanloop).length;
     const regels = p.slots.map((s, i) => {
       const m = this.metingen[i];
-      if (!m) return "blok " + (i + 1) + ": geen meting";
+      if (s.aanloop) return "aanloop: snelheid " + (m ? komma(m.snel) : "?") + " (niet beoordeeld)";
+      if (!m) return "blok " + i + ": geen meting";
       gemeten++;
       const sOk = Math.abs(m.snel - s.kmh) <= 0.15, hOk = Math.abs(m.hell - s.helling) < 0.5;
       if (sOk) snelGoed++; if (hOk) hellGoed++;
-      return "blok " + (i + 1) + ": snelheid " + komma(m.snel) + "/" + komma(s.kmh) + (sOk ? " ✓" : " ✗") + ", helling " + m.hell + "/" + s.helling + (hOk ? " ✓" : " ✗");
+      return "blok " + i + ": snelheid " + komma(m.snel) + "/" + komma(s.kmh) + (sOk ? " ✓" : " ✗") + ", helling " + m.hell + "/" + s.helling + (hOk ? " ✓" : " ✗");
     });
-    const kop = "TESTRAPPORT: snelheid " + snelGoed + "/" + p.slots.length + " goed, helling " + hellGoed + "/" + p.slots.length + " goed (" + gemeten + " blokken gemeten)";
+    const kop = "TESTRAPPORT: snelheid " + snelGoed + "/" + echt + " goed, helling " + hellGoed + "/" + echt + " goed (" + gemeten + " blokken gemeten)";
     log(kop); regels.forEach((r) => log("  " + r));
     $("testProgUitslag").textContent = kop + ". Details staan in het log.";
     melding(kop);
-    spreek("Test klaar. Snelheid " + snelGoed + " van " + p.slots.length + " goed, helling " + hellGoed + " van " + p.slots.length + " goed");
+    spreek("Test klaar. Snelheid " + snelGoed + " van " + echt + " goed, helling " + hellGoed + " van " + echt + " goed");
   }
 };
 
@@ -632,6 +641,7 @@ const band = {
     this.afstand = (m(b[6]) * 100 + m(b[7])) / 100;
     this.snelheid = (m(b[12]) * 100 + m(b[13])) / 10;
     this.helling = m(b[14]);
+    this.hartslag = m(b[10]) * 100 + m(b[11]);   // handgrepen; 0 = niet vastgehouden
     // Status (bytes 15-17). DTM3500i gezien 28-11 en TX90 (QZ PR #5424):
     //   03 04 02  stand-by / virtuele run (motor stil)        DTM3500i
     //   04 04 02  stand-by                                     TX90
@@ -1094,7 +1104,9 @@ function toonStap() {
 
 function toonLive() {
   const vers = hr.waarde != null && Date.now() - hr.tijd < 5000;
-  $("vHr").textContent = vers ? hr.waarde : (cross.verbonden && cross.hartslag ? cross.hartslag : "-");
+  $("vHr").textContent = vers ? hr.waarde
+    : (band.verbonden && band.hartslag > 0) ? band.hartslag + " ✋"
+    : (cross.verbonden && cross.hartslag ? cross.hartslag : "-");
   $("vTijd").textContent = mmss(tr.totaal);
   if (cross.verbonden && !band.verbonden) {
     $("lSnel").textContent = "Snelheid km/u"; $("vSnel").textContent = cross.snelheid != null ? komma(cross.snelheid) : "-";
@@ -1152,7 +1164,7 @@ $("knopTestLang").onclick = () => {
   const p = testProgrammaLang();
   // Toon de test ook als training op het scherm.
   tr.workout = { naam: "Uitgebreide test", stappen: [] };
-  tr.stappen = p.slots.map((s, i) => ({ naam: "Blok " + (i + 1) + ": " + komma(s.kmh) + " km/u, helling " + s.helling + "%", sec: s.sec, kmh: s.kmh, helling: s.helling, ronde: "" }));
+  tr.stappen = testStappen();
   tr.i = 0; tr.totaal = 0; tr.inStap = 0; tr.gestart = false; tr.loopt = false;
   $("geenTraining").classList.add("verborgen"); $("stapKaart").classList.remove("verborgen");
   wissel("tabTraining");
@@ -1232,7 +1244,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.12 (28-11 17:47)";
+const VERSIE = "1.13 (28-11 17:54)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
