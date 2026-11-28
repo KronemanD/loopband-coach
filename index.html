@@ -70,8 +70,8 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 .dashKop { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; font-weight: 600; }
 .dashKop #dTotRest { margin-left: auto; color: var(--zacht); font-weight: 500; font-variant-numeric: tabular-nums; }
 .dashKop button { padding: 6px 12px; font-size: 14px; }
-.dash { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.blok { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 18px; padding: 14px 16px; }
+.dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.blok { min-width: 0; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 18px; padding: 14px 16px; }
 .klein { font-size: 13px; color: var(--zacht); text-transform: uppercase; letter-spacing: .04em; }
 .stapNaam { font-size: 19px; font-weight: 700; min-height: 1.4em; }
 .rest { font-size: clamp(72px, 24vw, 150px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin: 6px 0 4px; }
@@ -97,20 +97,50 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 .tegels .tegel { border-radius: 14px; padding: 10px 12px; }
 .tegels .middel { font-size: 28px; }
 #schermUit { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 9; padding: 8px 14px; opacity: .6; }
-/* schermvullend: alleen het display */
-body.scherm { padding-bottom: env(safe-area-inset-bottom); }
+/* schermvullend: alleen het display, altijd passend zonder scrollen */
+body.scherm { padding: 0; overflow: hidden; }
 body.scherm nav, body.scherm #verbKaart, body.scherm #bedienKaart, body.scherm .dashKop button,
 body.scherm #versieRij, body.scherm #geenTraining { display: none !important; }
-body.scherm main { max-width: none; padding: 10px 14px; }
-body.scherm .rest { font-size: clamp(90px, 26vw, 260px); }
-body.scherm .dashKop { font-size: 20px; padding-right: 56px; }
+body.scherm main { max-width: none; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
+  padding: calc(6px + env(safe-area-inset-top)) 10px calc(6px + env(safe-area-inset-bottom)); }
+body.scherm #tabTraining { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body.scherm .dashKop { flex: none; margin: 0 0 .8vh; font-size: min(2.4vh, 18px); padding-right: 52px; min-height: 34px; }
+body.scherm .dash { flex: 1; min-height: 0; min-width: 0; gap: 1vh; grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto auto; }
+body.scherm .blok { border-radius: 16px; }
+body.scherm .stapBlok { display: flex; flex-direction: column; justify-content: center; padding: 1.2vh 14px; min-height: 0; overflow: hidden; }
+body.scherm .stapNaam { font-size: min(2.8vh, 5.5vw); min-height: 0; }
+body.scherm .rest { font-size: min(17vh, 30vw); margin: .4vh 0; }
+body.scherm .doelRij { margin-top: 1vh; }
+body.scherm .doel { font-size: min(6.5vh, 12vw); }
+body.scherm .advies { font-size: min(2.8vh, 22px); padding: .8vh 10px; margin-top: 1vh; }
+body.scherm .hrBlok { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 1vh 14px; }
+body.scherm .hrWaarde { font-size: min(8vh, 16vw); order: -1; }
+body.scherm .hrBlok .klein { text-align: right; }
+body.scherm .profielBlok { padding: .8vh 10px; }
+body.scherm #profiel { height: 11vh; }
+body.scherm .volgende { font-size: min(2.3vh, 17px); margin-top: .6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.scherm .tegels { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+body.scherm .tegels .tegel { padding: .8vh 4px; text-align: center; min-width: 0; }
+body.scherm .tegels .middel { font-size: min(3.6vh, 5.6vw); }
+body.scherm .klein { font-size: min(1.6vh, 12px); }
+@media (orientation: landscape) {
+  body.scherm .dash { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+  body.scherm .profielBlok, body.scherm .tegels { grid-column: 1 / -1; }
+  body.scherm .hrBlok { flex-direction: column; justify-content: center; align-items: flex-start; }
+  body.scherm .hrBlok .klein { text-align: left; }
+  body.scherm .rest { font-size: min(28vh, 17vw); }
+  body.scherm .hrWaarde { font-size: min(22vh, 12vw); }
+  body.scherm .doel { font-size: min(9vh, 6vw); }
+  body.scherm .stapNaam { font-size: min(3.6vh, 2.6vw); }
+  body.scherm #profiel { height: 14vh; }
+  body.scherm .tegels .middel { font-size: min(5.5vh, 3.6vw); }
+  body.scherm .klein { font-size: min(2.2vh, 16px); }
+  body.scherm .hart { font-size: min(7vh, 48px); }
+}
 @media (min-width: 700px) {
-  .dash { grid-template-columns: 1.4fr 1fr; }
-  .profielBlok, .tegels { grid-column: 1 / -1; }
-  body.scherm .rest { font-size: clamp(90px, 15vw, 240px); }
-  body.scherm .hrWaarde { font-size: clamp(64px, 9vw, 140px); }
-  body.scherm .doel { font-size: clamp(40px, 5vw, 72px); }
-  body.scherm .tegels .middel { font-size: clamp(28px, 3.4vw, 48px); }
+  body:not(.scherm) .dash { grid-template-columns: 1.4fr 1fr; }
+  body:not(.scherm) .profielBlok, body:not(.scherm) .tegels { grid-column: 1 / -1; }
 }
 </style>
 </head>
@@ -119,7 +149,7 @@ body.scherm .dashKop { font-size: 20px; padding-right: 56px; }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.16 (28-11 20:35)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.17 (28-11 20:40)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -1041,6 +1071,8 @@ async function beginLopen() {
   const eersteKeer = !tr.gestart;
   if (eersteKeer) { tr.gestart = true; tr.stapStartAfst = band.afstand || 0; }
   tr.loopt = true;
+  if (eersteKeer) schermHandUit = false;
+  if (!schermHandUit) schermModus(true);
   if (cross.bestuurd) await cross.start();
   vraagWakker();
   tr.laatst = performance.now();
@@ -1302,7 +1334,8 @@ function schermModus(aan) {
   setTimeout(tekenProfiel, 50);
 }
 $("knopScherm").onclick = () => { wissel("tabTraining"); schermModus(true); };
-$("schermUit").onclick = () => schermModus(false);
+let schermHandUit = false;   // na ✕ tijdens deze training niet opnieuw openen
+$("schermUit").onclick = () => { schermHandUit = true; schermModus(false); };
 
 // Scherm aan houden tijdens het lopen
 let wakker = null;
@@ -1427,7 +1460,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.16 (28-11 20:35)";
+const VERSIE = "1.17 (28-11 20:40)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
