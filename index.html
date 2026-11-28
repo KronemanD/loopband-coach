@@ -171,11 +171,11 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
   <div class="kaart waarschuwing">
     <b>Snelheid sturen: test</b>
     <p class="zacht">Het commando voor snelheid van deze console is nog onbekend. Hier test je kandidaten.
-      Sta <b>naast</b> de band, veiligheidssleutel erin, en laat de band eerst lopen op 3 km/u met de knoppen van de console.
+      Sta <b>naast</b> de band, veiligheidssleutel erin. Druk bij Training op Start: de band loopt dan op 1,0 km/u. Probeer daarna hier de kandidaten één voor één met 2 km/u.
       De app stuurt alleen snelheden tot 6 km/u en meet of de band reageert.</p>
     <div class="rij">
       <select id="testFormaat"></select>
-      <input id="testSnel" type="number" min="1" max="6" step="0.5" value="4" style="width:90px"> km/u
+      <input id="testSnel" type="number" min="1" max="6" step="0.5" value="2" style="width:90px"> km/u
     </div>
     <div class="rij" style="margin-top:8px">
       <button id="testStuur">Stuur</button>
@@ -394,10 +394,16 @@ const INIT = [
 ].map((a) => new Uint8Array(a));
 
 // Kandidaten voor "snelheid instellen" (onbekend). v = km/u x 10, gecodeerd zoals de telemetrie: (v/100)+1, (v%100)+1.
+// Getest 28-11: A6 (2 bytes) wordt genegeerd, geen B6-bevestiging.
+const hiLo = (v) => [Math.floor(v / 100) + 1, (v % 100) + 1];
 const SNEL_FORMATEN = {
-  A6: { naam: "A6 snelheid (zoals fietsweerstand)", maak: (v, h) => frame(0xa6, [Math.floor(v / 100) + 1, (v % 100) + 1]) },
-  AC: { naam: "AC helling + snelheid (64 64 vervangen)", maak: (v, h) => frame(0xac, [h + 1, Math.floor(v / 100) + 1, (v % 100) + 1]) },
-  A6_1: { naam: "A6 één byte (km/u x10 + 1)", maak: (v, h) => frame(0xa6, [Math.min(254, v) + 1]) }
+  AC: { naam: "AC helling + snelheid (64 64 vervangen)", maak: (v, h) => frame(0xac, [h + 1, ...hiLo(v)]) },
+  AC_R: { naam: "AC snelheid + helling", maak: (v, h) => frame(0xac, [...hiLo(v), h + 1]) },
+  A6_1: { naam: "A6 één byte (km/u x10 + 1)", maak: (v, h) => frame(0xa6, [Math.min(254, v) + 1]) },
+  A7: { naam: "A7 snelheid", maak: (v, h) => frame(0xa7, hiLo(v)) },
+  A9: { naam: "A9 snelheid", maak: (v, h) => frame(0xa9, hiLo(v)) },
+  AD: { naam: "AD snelheid", maak: (v, h) => frame(0xad, hiLo(v)) },
+  A6: { naam: "A6 twee bytes (getest: genegeerd)", maak: (v, h) => frame(0xa6, hiLo(v)) }
 };
 
 const band = {
@@ -462,12 +468,22 @@ const band = {
       if (this.herhaald) log("   (vorige " + this.herhaald + "x herhaald)");
       this.herhaald = 0; this.laatsteRx = h; log("RX " + h);
     }
-    if (w[0] === 0xf0) this.buf = [];
+    // Bevestigingen (B0..BF behalve B2) onthouden voor de snelheidstest.
+    if (w[0] === 0xf0 && w[1] >= 0xb0 && w[1] <= 0xbf && w[1] !== 0xb2) this.laatsteAck = { cmd: w[1], tijd: Date.now() };
+    // De console stuurt soms een afgebroken begin voor het echte frame
+    // ("F0 B2 01 D3 02 B2 01 D3 02 01 ..."). Daarom het LAATSTE "B2 01 D3" zoeken
+    // met 15 bytes erachter, en de checksum controleren.
     this.buf.push(...w);
-    if (this.buf.length > 40) { this.buf = []; return; }
-    if (this.buf[1] !== 0xb2) return;
-    if (this.buf.length < 17) return;   // telemetrie is 18 of 19 bytes, soms in stukken
-    const b = this.buf; this.buf = [];
+    if (this.buf.length > 80) this.buf = this.buf.slice(-40);
+    let b = null;
+    for (let i = this.buf.length - 18; i >= 0; i--) {
+      if (this.buf[i] === 0xb2 && this.buf[i + 1] === 0x01 && this.buf[i + 2] === 0xd3) {
+        const kandidaat = [0xf0, ...this.buf.slice(i, i + 18)];
+        const som = kandidaat.slice(0, 18).reduce((a, x) => a + x, 0) & 0xff;
+        if (som === kandidaat[18]) { b = kandidaat; this.buf = this.buf.slice(i + 18); break; }
+      }
+    }
+    if (!b) return;
     this.telemetrie = hex(b);
     $("telemetrie").textContent = this.telemetrie;
     const m = (x) => Math.max(0, x - 1);
@@ -475,9 +491,11 @@ const band = {
     this.afstand = (m(b[6]) * 100 + m(b[7])) / 100;
     this.snelheid = (m(b[12]) * 100 + m(b[13])) / 10;
     this.helling = m(b[14]);
-    const klaar = b[15] === 0x03 && b[16] === 0x02;
-    if (klaar !== this.klaar) log("BAND klaar=" + klaar + " status " + hex([b[15], b[16]]));
-    this.klaar = klaar;
+    // DTM3500i: status 03 04 02 zowel stil als lopend; "klaar" (03 02 bij QZ) komt niet voor.
+    const status = hex([b[15], b[16], b[17]]);
+    if (status !== this.status) log("BAND status " + status);
+    this.status = status;
+    this.klaar = true;
     toonLive();
   },
   start() { log("BAND start"); return this.stuur(frame(0xa5, [0x02])); },
@@ -869,13 +887,20 @@ $("testStuur").onclick = async () => {
   if (!band.initKlaar) { $("testUitslag").textContent = "Verbind eerst de loopband."; return; }
   const doel = Math.min(6, Math.max(1, parseFloat($("testSnel").value) || 4));
   const voor = band.snelheid;
+  const formaat = $("testFormaat").value;
+  const verwacht = SNEL_FORMATEN[formaat].maak(Math.round(doel * 10), 0)[1] | 0x10;
+  const start = Date.now();
   $("testUitslag").textContent = "Gestuurd: " + komma(doel) + " km/u. Meten…";
-  band.zetSnelheid(doel, $("testFormaat").value);
+  band.zetSnelheid(doel, formaat);
   await wacht(6000);
   const na = band.snelheid;
+  const ack = band.laatsteAck && band.laatsteAck.cmd === verwacht && band.laatsteAck.tijd >= start;
   const gereageerd = voor != null && na != null && Math.abs(na - voor) >= 0.2;
-  $("testUitslag").textContent = "Band voor: " + (voor != null ? komma(voor) : "?") + " → na: " + (na != null ? komma(na) : "?") + " km/u. " +
-    (gereageerd ? "De band reageerde. Klopt dit, druk dan op 'Deze werkt'." : "Geen reactie gemeten.");
+  const regel = "[" + formaat + "] voor " + (voor != null ? komma(voor) : "?") + " → na " + (na != null ? komma(na) : "?") + " km/u, " +
+    (ack ? "console bevestigde" : "geen bevestiging");
+  log("TEST " + regel);
+  $("testUitslag").textContent = regel + ". " +
+    (gereageerd ? "De band reageerde! Klopt dit, druk dan op 'Deze werkt'." : ack ? "Bevestigd maar geen snelheidsverandering." : "Genegeerd, probeer de volgende.");
 };
 $("testWerkt").onclick = () => { opslag.schrijf("snelFormaat", $("testFormaat").value); toonFormaat(); };
 $("testWis").onclick = () => { opslag.schrijf("snelFormaat", null); toonFormaat(); };
