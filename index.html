@@ -177,6 +177,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
       <select id="testFormaat"></select>
       <input id="testSnel" type="number" min="1" max="6" step="0.5" value="2" style="width:90px"> km/u
     </div>
+    <button class="hoofd" id="testAlles" style="width:100%;margin-top:8px">Test alles automatisch</button>
     <div class="rij" style="margin-top:8px">
       <button id="testStuur">Stuur</button>
       <button id="testWerkt">Deze werkt</button>
@@ -396,13 +397,17 @@ const INIT = [
 // Kandidaten voor "snelheid instellen" (onbekend). v = km/u x 10, gecodeerd zoals de telemetrie: (v/100)+1, (v%100)+1.
 // Getest 28-11: A6 (2 bytes) wordt genegeerd, geen B6-bevestiging.
 const hiLo = (v) => [Math.floor(v / 100) + 1, (v % 100) + 1];
+// Getest 28-11: AC [helling+1, hi, lo] wordt bevestigd (BC) maar de snelheid verandert niet.
+const heelTiende = (v) => [Math.floor(v / 10) + 1, (v % 10) + 1];
 const SNEL_FORMATEN = {
-  AC: { naam: "AC helling + snelheid (64 64 vervangen)", maak: (v, h) => frame(0xac, [h + 1, ...hiLo(v)]) },
+  AC_IT: { naam: "AC helling + km/u + tiende", maak: (v, h) => frame(0xac, [h + 1, ...heelTiende(v)]) },
   AC_R: { naam: "AC snelheid + helling", maak: (v, h) => frame(0xac, [...hiLo(v), h + 1]) },
   A6_1: { naam: "A6 één byte (km/u x10 + 1)", maak: (v, h) => frame(0xa6, [Math.min(254, v) + 1]) },
+  A6_FIETS: { naam: "A6 met adres 01 01 (fietsvorm)", maak: (v, h) => { const b = [0xf0, 0xa6, 0x01, 0x01, Math.min(254, v) + 1]; b.push(b.reduce((a, x) => a + x, 0) & 0xff); return new Uint8Array(b); } },
   A7: { naam: "A7 snelheid", maak: (v, h) => frame(0xa7, hiLo(v)) },
   A9: { naam: "A9 snelheid", maak: (v, h) => frame(0xa9, hiLo(v)) },
   AD: { naam: "AD snelheid", maak: (v, h) => frame(0xad, hiLo(v)) },
+  AC: { naam: "AC helling + snelheid (getest: bevestigd, geen effect)", maak: (v, h) => frame(0xac, [h + 1, ...hiLo(v)]) },
   A6: { naam: "A6 twee bytes (getest: genegeerd)", maak: (v, h) => frame(0xa6, hiLo(v)) }
 };
 
@@ -883,11 +888,29 @@ for (const [k, f] of Object.entries(SNEL_FORMATEN)) {
   const o = document.createElement("option"); o.value = k; o.textContent = f.naam; $("testFormaat").appendChild(o);
 }
 function toonFormaat() { $("werkendFormaat").textContent = instelling.formaat || "nog geen"; knoppen(); }
-$("testStuur").onclick = async () => {
+let testStop = false;
+$("testAlles").onclick = async () => {
   if (!band.initKlaar) { $("testUitslag").textContent = "Verbind eerst de loopband."; return; }
-  const doel = Math.min(6, Math.max(1, parseFloat($("testSnel").value) || 4));
+  if ($("testAlles").dataset.bezig) { testStop = true; return; }
+  if (!band.snelheid) { $("testUitslag").textContent = "Start eerst de band bij Training (hij moet op 1,0 km/u lopen)."; return; }
+  $("testAlles").dataset.bezig = "1"; $("testAlles").textContent = "Stop de test"; testStop = false;
+  const uitslagen = [];
+  for (const k of Object.keys(SNEL_FORMATEN)) {
+    if (testStop || !band.initKlaar) break;
+    $("testFormaat").value = k;
+    const r = await testEen(k);
+    uitslagen.push(k + ": " + (r.gereageerd ? "REAGEERDE" : r.ack ? "bevestigd" : "genegeerd"));
+    $("testUitslag").textContent = uitslagen.join(" · ");
+    if (r.gereageerd) { $("testUitslag").textContent += " → Gevonden! Klopt het, druk op 'Deze werkt'."; break; }
+    await wacht(1000);
+  }
+  delete $("testAlles").dataset.bezig; $("testAlles").textContent = "Test alles automatisch";
+};
+$("testStuur").onclick = () => testEen($("testFormaat").value);
+async function testEen(formaat) {
+  if (!band.initKlaar) { $("testUitslag").textContent = "Verbind eerst de loopband."; return {}; }
+  const doel = Math.min(6, Math.max(1, parseFloat($("testSnel").value) || 2));
   const voor = band.snelheid;
-  const formaat = $("testFormaat").value;
   const verwacht = SNEL_FORMATEN[formaat].maak(Math.round(doel * 10), 0)[1] | 0x10;
   const start = Date.now();
   $("testUitslag").textContent = "Gestuurd: " + komma(doel) + " km/u. Meten…";
@@ -901,7 +924,8 @@ $("testStuur").onclick = async () => {
   log("TEST " + regel);
   $("testUitslag").textContent = regel + ". " +
     (gereageerd ? "De band reageerde! Klopt dit, druk dan op 'Deze werkt'." : ack ? "Bevestigd maar geen snelheidsverandering." : "Genegeerd, probeer de volgende.");
-};
+  return { ack, gereageerd };
+}
 $("testWerkt").onclick = () => { opslag.schrijf("snelFormaat", $("testFormaat").value); toonFormaat(); };
 $("testWis").onclick = () => { opslag.schrijf("snelFormaat", null); toonFormaat(); };
 $("logKopie").onclick = async () => {
