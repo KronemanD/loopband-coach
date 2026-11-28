@@ -70,7 +70,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 
 <div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.9 (28-11 17:30)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.10 (28-11 17:43)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -241,7 +241,7 @@ const logRegels = [];
 function log(t) {
   const regel = new Date().toLocaleTimeString("nl-NL") + " " + t;
   logRegels.push(regel);
-  if (logRegels.length > 400) logRegels.shift();
+  if (logRegels.length > 5000) logRegels.shift();
   $("log").textContent = logRegels.slice(-150).join("\n");
 }
 
@@ -861,6 +861,7 @@ async function start() {
 }
 
 function bandMotorVeranderd(loopt) {
+  setTimeout(knoppen, 0);
   if (loopt) {
     if (tr.wachtOpMotor || (tr.workout && !tr.gestart)) { tr.wachtOpMotor = false; melding(band.programma ? "Programma loopt." : "Band loopt."); beginLopen(); }
     else if (tr.gestart && !tr.loopt) { melding("Band loopt weer."); beginLopen(); }
@@ -903,12 +904,16 @@ function pauze() {
 async function laadProgramma(p, autoStart) {
   if (p.fout) { melding(p.fout); return; }
   melding("Programma versturen…");
+  const upload = band.uploadProgramma(programmaFrames(p));
+  knoppen();
   try {
-    await band.uploadProgramma(programmaFrames(p));
+    await upload;
   } catch (e) {
     melding("Upload mislukt: " + e.message + ". Zie het log.");
+    knoppen();
     return;
   }
+  knoppen();
   band.programma = p;
   melding("Programma geladen (" + p.minuten + " min" + (p.opmerking ? "; " + p.opmerking : "") + "). Wachten tot de console klaar is…");
   const klaar = band.klaar || await new Promise((r) => { band.opKlaar = () => r(true); setTimeout(() => { if (band.opKlaar) { band.opKlaar = null; r(false); } }, 25000); });
@@ -971,7 +976,8 @@ function knoppen() {
   $("knopStop").disabled = !tr.gestart;
   $("knopVolgende").disabled = !tr.gestart || !tr.stappen.length;
   $("knopVorige").disabled = !tr.gestart || tr.i === 0;
-  $("knopProgramma").disabled = !band.initKlaar || !tr.workout || tr.loopt || band.uploaden;
+  $("knopProgramma").disabled = !band.initKlaar || !tr.workout || tr.loopt || band.uploaden || band.motor;
+  $("knopTestProg").disabled = !!(band.uploaden || band.motor);
   const isCrossActief = cross.verbonden && !band.verbonden;
   $("handBand").classList.add("verborgen");   // live snelheid sturen kan deze console niet
   $("handCross").classList.toggle("verborgen", !cross.verbonden);
@@ -1047,13 +1053,20 @@ $("knopCross").onclick = () => cross.verbind();
 $("weerPlus").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 1) + 1);
 $("weerMin").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 2) - 1);
 $("knopStart").onclick = start;
+function magLaden() {
+  if (band.uploaden) { melding("Er wordt al een programma verstuurd."); return false; }
+  if (band.motor) { melding("De band loopt nog. Wacht tot hij stilstaat voordat je een nieuw programma laadt."); return false; }
+  return true;
+}
 $("knopProgramma").onclick = () => {
+  if (!magLaden()) return;
   const p = maakProgramma(tr.stappen);
   if (!p.fout && !confirm("Programma van " + p.minuten + " minuten naar de band sturen? De console voert de snelheden daarna zelf uit. Stoppen doe je met de STOP-knop.")) return;
   laadProgramma(p, false);
 };
 $("knopTestProg").onclick = () => {
   if (!band.initKlaar) { $("testProgUitslag").textContent = "Verbind eerst de loopband."; return; }
+  if (!magLaden()) { $("testProgUitslag").textContent = $("progStatus").textContent; return; }
   if (!confirm("Testprogramma: 2 minuten, 1 min 2,0 km/u en 1 min 3,0 km/u. De band start vanzelf na het laden. Sta naast de band met de sleutel erin. Doorgaan?")) return;
   wissel("tabTraining");
   laadProgramma(testProgramma(), true);
@@ -1129,7 +1142,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.9 (28-11 17:30)";
+const VERSIE = "1.10 (28-11 17:43)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
