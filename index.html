@@ -136,7 +136,8 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
       <button id="knopPauze" disabled>Pauze</button>
       <button class="stop" id="knopStop" disabled>Stop</button>
     </div>
-    <button id="knopStartBand" style="width:100%;margin-top:8px">Band: stuur start nogmaals</button>
+    <button id="knopProgramma" style="width:100%;margin-top:8px" disabled>Training als programma naar de band</button>
+    <p class="zacht" id="progStatus"></p>
     <div class="rij" style="margin-top:8px">
       <button id="knopVorige" disabled>‹ Stap</button>
       <button id="knopVolgende" disabled>Stap ›</button>
@@ -170,6 +171,15 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
   </div>
 
   <div class="kaart waarschuwing">
+    <b>Testprogramma voor de loopband</b>
+    <p class="zacht">Laadt een programma van 2 minuten: 1 minuut 2,0 km/u, daarna 1 minuut 3,0 km/u.
+      De band start vanzelf na het laden, wisselt na 1 minuut van snelheid en stopt na 2 minuten.
+      Sta <b>naast</b> de band met de veiligheidssleutel erin. Stoppen doe je met de STOP-knop.</p>
+    <button class="hoofd" id="knopTestProg" style="width:100%">Laad testprogramma en start</button>
+    <p class="zacht" id="testProgUitslag"></p>
+  </div>
+
+  <div class="kaart waarschuwing verborgen">
     <b>Snelheid sturen: test</b>
     <p class="zacht">Het commando voor snelheid van deze console is nog onbekend. Hier test je kandidaten.
       Sta <b>naast</b> de band, veiligheidssleutel erin. Druk bij Training op Start: de band loopt dan op 1,0 km/u. Probeer daarna hier de kandidaten één voor één met 2 km/u.
@@ -412,6 +422,64 @@ const SNEL_FORMATEN = {
   A6: { naam: "A6 twee bytes (getest: genegeerd)", maak: (v, h) => frame(0xa6, hiLo(v)) }
 };
 
+// ======================================================================
+//  Programma: workout -> 20 blokken (snelheid, helling, duur) -> frames
+//  Formaat uit QZ PR #5424 (Cardiostrong TX90, zelfde console-id 01 D3), op hardware getest.
+// ======================================================================
+const SLOTS = 20;
+function maakProgramma(stappen) {
+  if (!stappen.length) return { fout: "Geen stappen." };
+  if (stappen.length > SLOTS) return { fout: "Te veel stappen (" + stappen.length + "); de console kan er hooguit " + SLOTS + " aan." };
+  const slots = [];
+  for (const s of stappen) {
+    if (s.sec == null) return { fout: "Stap '" + s.naam + "' is niet op tijd; de console kent alleen blokken op tijd." };
+    if (!s.kmh) return { fout: "Stap '" + s.naam + "' heeft geen snelheid (zet 'x,x km/u' in de naam)." };
+    slots.push({ sec: Math.round(s.sec), kmh: Math.round(s.kmh * 10) / 10, helling: Math.max(0, Math.round(s.helling || 0)) });
+  }
+  let totaal = slots.reduce((a, s) => a + s.sec, 0);
+  let opmerking = "";
+  if (totaal % 60) {
+    const extra = 60 - (totaal % 60);
+    slots[slots.length - 1].sec += extra;
+    totaal += extra;
+    opmerking = "Laatste stap " + extra + " s verlengd tot een hele minuut.";
+  }
+  // Langste blok splitsen tot er 20 zijn (grenzen en doelen blijven gelijk).
+  while (slots.length < SLOTS) {
+    let i = 0;
+    slots.forEach((s, j) => { if (s.sec > slots[i].sec) i = j; });
+    if (slots[i].sec < 2) return { fout: "Training te kort om in 20 blokken te verdelen." };
+    const a = Math.floor(slots[i].sec / 2);
+    slots.splice(i, 1, { ...slots[i], sec: slots[i].sec - a }, { ...slots[i], sec: a });
+  }
+  const minuten = totaal / 60;
+  if (minuten < 1 || minuten > 253) return { fout: "Totale duur moet tussen 1 en 253 minuten liggen." };
+  if (slots.some((s) => s.sec / 60 > 253)) return { fout: "Een blok is te lang." };
+  if (slots.some((s) => s.kmh > 18)) return { fout: "Snelheid boven 18 km/u." };
+  return { slots, minuten, opmerking };
+}
+function programmaFrames(p) {
+  const sn = (k) => { const v = Math.round(k * 10); return [Math.floor(v / 100) + 1, (v % 100) + 1]; };
+  const du = (s) => [Math.floor(s / 60) + 1, (s % 60) + 1];
+  const s = p.slots;
+  return [
+    frame(0xa3, [0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01]),
+    frame(0xa4, [p.minuten + 1, ...Array(10).fill(0x01)]),
+    frame(0xa6, s.slice(0, 10).flatMap((x) => sn(x.kmh))),
+    frame(0xa7, s.slice(10, 20).flatMap((x) => sn(x.kmh))),
+    frame(0xa8, s.map((x) => x.helling + 1)),
+    frame(0xa9, s.slice(0, 10).flatMap((x) => du(x.sec))),
+    frame(0xaa, s.slice(10, 20).flatMap((x) => du(x.sec))),
+    frame(0xaf, [0x02])
+  ];
+}
+// Veilig testprogramma: 2 minuten, eerst 2,0 dan 3,0 km/u, helling 0.
+function testProgramma() {
+  const slots = [];
+  for (let i = 0; i < SLOTS; i++) slots.push({ sec: 6, kmh: i < 10 ? 2.0 : 3.0, helling: 0 });
+  return { slots, minuten: 2, opmerking: "" };
+}
+
 const band = {
   dev: null, tx: null, verbonden: false, initKlaar: false, klaar: false,
   snelheid: null, afstand: null, helling: null, tijd: null,
@@ -449,7 +517,7 @@ const band = {
     // Niet opstapelen: pas een nieuwe poll als de vorige verstuurd is.
     let wachtend = false;
     this.poll = setInterval(() => {
-      if (!this.verbonden || wachtend) return;
+      if (!this.verbonden || wachtend || this.uploaden) return;
       wachtend = true;
       this.stuur(frame(0xa2)).finally(() => (wachtend = false));
     }, 400);
@@ -474,8 +542,14 @@ const band = {
       if (this.herhaald) log("   (vorige " + this.herhaald + "x herhaald)");
       this.herhaald = 0; this.laatsteRx = h; log("RX " + h);
     }
-    // Bevestigingen (B0..BF behalve B2) onthouden voor de snelheidstest.
-    if (w[0] === 0xf0 && w[1] >= 0xb0 && w[1] <= 0xbf && w[1] !== 0xb2) this.laatsteAck = { cmd: w[1], tijd: Date.now() };
+    // Bevestigingen (F0 Bx 01 D3, behalve B2) kunnen midden in een bericht staan.
+    for (let i = 0; i + 3 < w.length; i++) {
+      if (w[i] === 0xf0 && w[i + 1] >= 0xb0 && w[i + 1] <= 0xbf && w[i + 1] !== 0xb2 && w[i + 2] === 0x01 && w[i + 3] === 0xd3) {
+        this.laatsteAck = { cmd: w[i + 1], tijd: Date.now() };
+        const r = this.ackWachter;
+        if (r && r.cmd === w[i + 1]) { this.ackWachter = null; r.klaar(true); }
+      }
+    }
     // De console stuurt soms een afgebroken begin voor het echte frame
     // ("F0 B2 01 D3 02 B2 01 D3 02 01 ..."). Daarom het LAATSTE "B2 01 D3" zoeken
     // met 15 bytes erachter, en de checksum controleren.
@@ -497,16 +571,61 @@ const band = {
     this.afstand = (m(b[6]) * 100 + m(b[7])) / 100;
     this.snelheid = (m(b[12]) * 100 + m(b[13])) / 10;
     this.helling = m(b[14]);
-    // DTM3500i: status 03 04 02 zowel stil als lopend; "klaar" (03 02 bij QZ) komt niet voor.
-    // DTM3500i, vastgesteld 28-11:
-    //   03 04 02 = stand-by / "virtueel lopen" (na A5 02 telt de console, maar de motor draait niet)
-    //   03 02 0x = motor draait (pas na de fysieke STARTknop op de console)
+    // Status (bytes 15-17). DTM3500i gezien 28-11 en TX90 (QZ PR #5424):
+    //   03 04 02  stand-by / virtuele run (motor stil)        DTM3500i
+    //   04 04 02  stand-by                                     TX90
+    //   03 02 02  klaar om te starten (programma of START)     beide
+    //   03 02 03  loopt                                        DTM3500i
+    //   03 04 03  loopt                                        TX90
+    //   04 04 03  gepauzeerd                                   TX90
     const status = hex([b[15], b[16], b[17]]);
-    if (status !== this.status) log("BAND status " + status + (b[16] === 0x02 ? " (motor draait)" : " (motor stil)"));
+    const motor = b[15] === 0x03 && b[17] === 0x03;
+    const klaar = b[15] === 0x03 && b[16] === 0x02 && b[17] === 0x02;
+    if (status !== this.status) log("BAND status " + status + (motor ? " (loopt)" : klaar ? " (klaar om te starten)" : " (stil)"));
     this.status = status;
-    this.motor = b[16] === 0x02;
-    this.klaar = true;
+    this.klaar = klaar;
+    if (motor !== this.motor) { this.motor = motor; bandMotorVeranderd(motor); }
+    if (klaar && this.opKlaar) { const f = this.opKlaar; this.opKlaar = null; f(); }
     toonLive();
+  },
+  // Schrijft een frame direct (buiten de wachtrij om); 25 bytes gaan als 20 + 5.
+  async schrijfDirect(b) {
+    log("TX " + hex(b));
+    const delen = b.length > 20 ? [b.slice(0, 20), b.slice(20)] : [b];
+    for (const d of delen) {
+      if (this.tx.writeValueWithResponse) await this.tx.writeValueWithResponse(d);
+      else await this.tx.writeValue(d);
+    }
+  },
+  wachtOpAck(cmd, ms) {
+    return new Promise((klaar) => {
+      this.ackWachter = { cmd, klaar };
+      setTimeout(() => { if (this.ackWachter && this.ackWachter.cmd === cmd) { this.ackWachter = null; klaar(false); } }, ms);
+    });
+  },
+  // Programma uploaden zoals de officiële iConsole-app (QZ PR #5424): A3 A4 A6 A7 A8 A9 AA AF.
+  async uploadProgramma(frames) {
+    if (!this.initKlaar) throw new Error("loopband niet verbonden");
+    this.uploaden = true;
+    try {
+      await this.rij;               // lopende polls eerst afmaken
+      await wacht(300);
+      for (const f of frames) {
+        const ack = f[1] | 0x10;
+        let ok = false;
+        for (let poging = 1; poging <= 2 && !ok; poging++) {
+          const w = this.wachtOpAck(ack, 3000);
+          await this.schrijfDirect(f);
+          ok = await w;
+          if (!ok) log("Geen bevestiging " + ack.toString(16).toUpperCase() + " (poging " + poging + ")");
+        }
+        if (!ok) throw new Error("console bevestigde " + f[1].toString(16).toUpperCase() + " niet");
+      }
+      log("PROGRAMMA geladen");
+      return true;
+    } finally {
+      this.uploaden = false;
+    }
   },
   start() { log("BAND start"); this.laatsteStart = Date.now(); return this.stuur(frame(0xa5, [0x02])); },
   stop() { log("BAND stop"); return this.stuur(frame(0xa5, [0x04])); },
@@ -703,23 +822,57 @@ function pasStapToe(aankondigen, nieuweStap = true) {
     else if (s.weerstand != null) cross.zetWeerstand(s.weerstand);
   }
   if (band.initKlaar && tr.loopt) {
-    if (s.helling != null && instelling.helling) band.zetHelling(s.helling);
-    if (s.kmh && instelling.formaat) { band.zetSnelheid(s.kmh, instelling.formaat); }
-    else if (s.kmh) zin += ". Zet de band op " + komma(s.kmh) + " kilometer per uur";
+    if (band.programma) {
+      // De console voert het programma zelf uit; alleen aankondigen.
+      if (s.kmh) zin += ". Band gaat naar " + komma(s.kmh) + " kilometer per uur";
+    } else {
+      if (s.helling != null && instelling.helling) band.zetHelling(s.helling);
+      if (s.kmh) zin += ". Zet de band op " + komma(s.kmh) + " kilometer per uur";
+    }
   }
   if (aankondigen) { piep(); spreek(zin); }
   toonStap();
 }
 
+function melding(t) { $("progStatus").textContent = t; }
+
 async function start() {
+  if (band.initKlaar && !band.motor) {
+    // De app kan de motor niet zelf starten; dat doet de console (START-knop of geladen programma).
+    tr.wachtOpMotor = true;
+    if (band.programma && band.klaar) {
+      melding("Band start over 3 seconden…");
+      spreek("Band start over 3 seconden");
+      await wacht(3000);
+      if (tr.wachtOpMotor) band.start();
+    } else {
+      melding("Druk nu op START op de console. De training begint zodra de band loopt.");
+      spreek("Druk op start op de loopband");
+    }
+    knoppen();
+    return;
+  }
+  beginLopen();
+}
+
+function bandMotorVeranderd(loopt) {
+  if (loopt) {
+    if (tr.wachtOpMotor || (tr.workout && !tr.gestart)) { tr.wachtOpMotor = false; melding(band.programma ? "Programma loopt." : "Band loopt."); beginLopen(); }
+    else if (tr.gestart && !tr.loopt) { melding("Band loopt weer."); beginLopen(); }
+  } else if (tr.loopt) {
+    tr.loopt = false;
+    clearInterval(tr.timer);
+    melding("Band staat stil; training gepauzeerd.");
+    spreek("Band gestopt. Training gepauzeerd");
+    knoppen();
+  }
+}
+
+async function beginLopen() {
   if (!tr.workout) { tr.stappen = []; }
   const eersteKeer = !tr.gestart;
   if (eersteKeer) { tr.gestart = true; tr.stapStartAfst = band.afstand || 0; }
   tr.loopt = true;
-  if (band.initKlaar) {
-    if (!band.klaar && !band.snelheid) log("Let op: band meldt nog niet 'klaar'; start wordt toch gestuurd");
-    await band.start();
-  }
   if (cross.bestuurd) await cross.start();
   vraagWakker();
   tr.laatst = performance.now();
@@ -728,17 +881,35 @@ async function start() {
   if (tr.stappen.length) {
     // Na het aftellen van de console (ca. 3 s) de doelen van de stap sturen.
     // De stap loopt al vanaf de start; alleen de doelen sturen en aankondigen.
-    setTimeout(() => { if (tr.loopt) pasStapToe(eersteKeer, false); }, band.initKlaar || cross.bestuurd ? 4000 : 0);
+    setTimeout(() => { if (tr.loopt) pasStapToe(eersteKeer, false); }, cross.bestuurd ? 4000 : 0);
   }
   knoppen();
 }
 function pauze() {
-  tr.loopt = false;
+  tr.loopt = false; tr.wachtOpMotor = false;
   clearInterval(tr.timer);
-  if (band.initKlaar) band.stop();
+  if (band.initKlaar && band.motor) band.stop();   // stoppen op afstand is onbewezen
   if (cross.bestuurd) cross.pauze();
-  spreek("Pauze");
+  if (band.initKlaar && band.motor) { melding("Pauze. Loopt de band door? Druk op STOP op de console."); spreek("Pauze. Druk op stop als de band doorloopt"); }
+  else spreek("Pauze");
   knoppen();
+}
+
+async function laadProgramma(p, autoStart) {
+  if (p.fout) { melding(p.fout); return; }
+  melding("Programma versturen…");
+  try {
+    await band.uploadProgramma(programmaFrames(p));
+  } catch (e) {
+    melding("Upload mislukt: " + e.message + ". Zie het log.");
+    return;
+  }
+  band.programma = p;
+  melding("Programma geladen (" + p.minuten + " min" + (p.opmerking ? "; " + p.opmerking : "") + "). Wachten tot de console klaar is…");
+  const klaar = band.klaar || await new Promise((r) => { band.opKlaar = () => r(true); setTimeout(() => { if (band.opKlaar) { band.opKlaar = null; r(false); } }, 25000); });
+  if (!klaar) { melding("Console meldt geen 'klaar'. Druk op START op de console om het programma te starten."); return; }
+  if (autoStart) { await start(); }
+  else melding("Programma klaar. Druk op Start (of op START op de console).");
 }
 function stopTraining() {
   if (!confirm("Training stoppen?")) return;
@@ -795,14 +966,15 @@ function knoppen() {
   $("knopStop").disabled = !tr.gestart;
   $("knopVolgende").disabled = !tr.gestart || !tr.stappen.length;
   $("knopVorige").disabled = !tr.gestart || tr.i === 0;
+  $("knopProgramma").disabled = !band.initKlaar || !tr.workout || tr.loopt || band.uploaden;
   const isCrossActief = cross.verbonden && !band.verbonden;
-  $("handBand").classList.toggle("verborgen", isCrossActief);
+  $("handBand").classList.add("verborgen");   // live snelheid sturen kan deze console niet
   $("handCross").classList.toggle("verborgen", !cross.verbonden);
   $("sturingUitleg").textContent = isCrossActief
     ? "Weerstand of vermogen uit de training wordt automatisch naar de crosstrainer gestuurd."
-    : instelling.formaat
-      ? "Snelheid wordt automatisch gestuurd (formaat " + instelling.formaat + ")."
-      : "Snelheid stel je zelf in op de console; de app zegt wat het moet zijn. Helling en start/stop gaan automatisch.";
+    : band.programma
+      ? "Programma geladen: de console voert snelheid en helling zelf uit. Stoppen met de STOP-knop."
+      : "Twee manieren: laad de training als programma (de band volgt dan zelf), of druk op START op de console en zet de snelheid zelf; de app zegt wat het moet zijn.";
 }
 
 function toonStap() {
@@ -870,7 +1042,17 @@ $("knopCross").onclick = () => cross.verbind();
 $("weerPlus").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 1) + 1);
 $("weerMin").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 2) - 1);
 $("knopStart").onclick = start;
-$("knopStartBand").onclick = () => band.initKlaar && band.start();
+$("knopProgramma").onclick = () => {
+  const p = maakProgramma(tr.stappen);
+  if (!p.fout && !confirm("Programma van " + p.minuten + " minuten naar de band sturen? De console voert de snelheden daarna zelf uit. Stoppen doe je met de STOP-knop.")) return;
+  laadProgramma(p, false);
+};
+$("knopTestProg").onclick = () => {
+  if (!band.initKlaar) { $("testProgUitslag").textContent = "Verbind eerst de loopband."; return; }
+  if (!confirm("Testprogramma: 2 minuten, 1 min 2,0 km/u en 1 min 3,0 km/u. De band start vanzelf na het laden. Sta naast de band met de sleutel erin. Doorgaan?")) return;
+  wissel("tabTraining");
+  laadProgramma(testProgramma(), true);
+};
 $("knopPauze").onclick = pauze;
 $("knopStop").onclick = stopTraining;
 $("knopVolgende").onclick = volgende;
