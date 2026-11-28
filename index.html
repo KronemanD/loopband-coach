@@ -136,6 +136,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
       <button id="knopPauze" disabled>Pauze</button>
       <button class="stop" id="knopStop" disabled>Stop</button>
     </div>
+    <button id="knopStartBand" style="width:100%;margin-top:8px">Band: stuur start nogmaals</button>
     <div class="rij" style="margin-top:8px">
       <button id="knopVorige" disabled>‹ Stap</button>
       <button id="knopVolgende" disabled>Stap ›</button>
@@ -497,13 +498,20 @@ const band = {
     this.snelheid = (m(b[12]) * 100 + m(b[13])) / 10;
     this.helling = m(b[14]);
     // DTM3500i: status 03 04 02 zowel stil als lopend; "klaar" (03 02 bij QZ) komt niet voor.
+    // Gezien 28-11: na A5 02 schakelt de console na ~5 s van "03 04" naar "03 02" en wacht dan.
+    // QZ stuurt precies bij 03 02 het startcommando; wij doen dat ook (één keer per overgang).
     const status = hex([b[15], b[16], b[17]]);
+    const wasKlaar = (this.status || "").startsWith("03 02");
     if (status !== this.status) log("BAND status " + status);
     this.status = status;
     this.klaar = true;
+    if (b[15] === 0x03 && b[16] === 0x02 && !wasKlaar && tr.loopt && Date.now() - (this.laatsteStart || 0) > 3000) {
+      log("BAND meldt klaar (03 02): start nogmaals");
+      this.start();
+    }
     toonLive();
   },
-  start() { log("BAND start"); return this.stuur(frame(0xa5, [0x02])); },
+  start() { log("BAND start"); this.laatsteStart = Date.now(); return this.stuur(frame(0xa5, [0x02])); },
   stop() { log("BAND stop"); return this.stuur(frame(0xa5, [0x04])); },
   zetHelling(p) {
     p = Math.max(0, Math.min(15, Math.round(p)));
@@ -865,6 +873,7 @@ $("knopCross").onclick = () => cross.verbind();
 $("weerPlus").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 1) + 1);
 $("weerMin").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 2) - 1);
 $("knopStart").onclick = start;
+$("knopStartBand").onclick = () => band.initKlaar && band.start();
 $("knopPauze").onclick = pauze;
 $("knopStop").onclick = stopTraining;
 $("knopVolgende").onclick = volgende;
