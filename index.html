@@ -110,6 +110,8 @@ body.scherm #bedienKaart .rij { display: contents; }
 body.scherm #bedienKaart button { flex: 1 1 110px; margin: 0 !important; width: auto !important; font-size: 15px; padding: 9px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (orientation: portrait) { body.scherm.bedien .tegels { display: none; } }
 body.scherm #progStatus { flex-basis: 100%; font-size: 13px; }
+body.scherm #knopProgramma { order: -1; }
+body.scherm #knopVorige, body.scherm #knopVolgende { flex: 0 1 70px; font-size: 20px; }
 body.scherm #progStatus:empty { display: none; }
 body.scherm.bedien .rest { font-size: min(12vh, 24vw); }
 body.scherm.bedien .doel { font-size: min(5vh, 10vw); }
@@ -190,7 +192,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.21 (28-11 21:02)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.22 (28-11 21:03)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -218,10 +220,10 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <!-- ================= DETAIL ================= -->
 <section id="tabDetail" class="verborgen">
-  <button id="terug">‹ Terug</button>
+  <button id="terug">‹</button>
   <h1 id="detNaam"></h1>
   <p class="zacht" id="detInfo"></p>
-  <button class="hoofd" id="detStart" style="width:100%">Kies deze training</button>
+  <button class="hoofd" id="detStart" style="width:100%">Kies</button>
   <h2>Stappen</h2>
   <div class="kaart" id="detStappen"></div>
   <details class="kaart"><summary>Toelichting</summary><p class="zacht" id="detToel"></p></details>
@@ -285,11 +287,11 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
       <button id="knopPauze" disabled>Pauze</button>
       <button class="stop" id="knopStop" disabled>Stop</button>
     </div>
-    <button id="knopProgramma" style="width:100%;margin-top:8px" disabled>Programma naar band</button>
+    <button id="knopProgramma" style="width:100%;margin-top:8px" disabled>Laden</button>
     <p class="zacht" id="progStatus"></p>
     <div class="rij" style="margin-top:8px">
-      <button id="knopVorige" disabled>‹ Stap</button>
-      <button id="knopVolgende" disabled>Stap ›</button>
+      <button id="knopVorige" disabled>‹</button>
+      <button id="knopVolgende" disabled>›</button>
     </div>
     <div id="handBand">
       <h2>Band met de hand</h2>
@@ -327,11 +329,11 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
     <p class="zacht">Laadt een programma van 2 minuten: 1 minuut 2,0 km/u, daarna 1 minuut 3,0 km/u.
       De band start vanzelf na het laden, wisselt na 1 minuut van snelheid en stopt na 2 minuten.
       Sta <b>naast</b> de band met de veiligheidssleutel erin. Stoppen doe je met de STOP-knop.</p>
-    <button class="hoofd" id="knopTestProg" style="width:100%">Laad testprogramma en start</button>
+    <button class="hoofd" id="knopTestProg" style="width:100%">Test 2 min</button>
     <h2>Uitgebreide test (4 minuten)</h2>
     <p class="zacht">20 blokken van 12 seconden: snelheid wisselt tussen 2,0 en 4,0 km/u, helling tussen 0 en 3%.
       De app controleert per blok of de band de juiste snelheid en helling haalt en geeft aan het eind een rapport.</p>
-    <button class="hoofd" id="knopTestLang" style="width:100%">Start uitgebreide test</button>
+    <button class="hoofd" id="knopTestLang" style="width:100%">Test 4 min</button>
     <p class="zacht" id="testProgUitslag"></p>
   </div>
 
@@ -344,7 +346,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
       <select id="testFormaat"></select>
       <input id="testSnel" type="number" min="1" max="6" step="0.5" value="2" style="width:90px"> km/u
     </div>
-    <button class="hoofd" id="testAlles" style="width:100%;margin-top:8px">Test alles automatisch</button>
+    <button class="hoofd" id="testAlles" style="width:100%;margin-top:8px">Test alles</button>
     <div class="rij" style="margin-top:8px">
       <button id="testStuur">Stuur</button>
       <button id="testWerkt">Deze werkt</button>
@@ -1536,7 +1538,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.21 (28-11 21:02)";
+const VERSIE = "1.22 (28-11 21:03)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
