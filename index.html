@@ -68,6 +68,11 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 <body>
 <main>
 
+<div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
+  <b>Loopband Coach</b>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.9 (28-11 17:30)</span>
+</div>
+
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
 <div class="kaart">
   <div class="rij" style="justify-content:space-between">
@@ -1124,6 +1129,9 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
+const VERSIE = "1.9 (28-11 17:30)";
+if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
+log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
 </script>
 </body>
