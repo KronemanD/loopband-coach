@@ -66,18 +66,64 @@ pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height:
 select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--lijn); background: var(--kaart); color: var(--tekst); max-width: 100%; }
 .verborgen { display: none !important; }
 .waarschuwing { border-left: 4px solid var(--let); }
+/* ---------- trainingsdisplay ---------- */
+.dashKop { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; font-weight: 600; }
+.dashKop #dTotRest { margin-left: auto; color: var(--zacht); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dashKop button { padding: 6px 12px; font-size: 14px; }
+.dash { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.blok { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 18px; padding: 14px 16px; }
+.klein { font-size: 13px; color: var(--zacht); text-transform: uppercase; letter-spacing: .04em; }
+.stapNaam { font-size: 19px; font-weight: 700; min-height: 1.4em; }
+.rest { font-size: clamp(72px, 24vw, 150px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin: 6px 0 4px; }
+.doelRij { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px; }
+.doel { font-size: 40px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.05; }
+.doel small { font-size: 16px; font-weight: 600; color: var(--zacht); }
+.hrBlok { display: flex; flex-direction: column; justify-content: center; transition: background .4s, border-color .4s; }
+.hrWaarde { font-size: 64px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; }
+.hart { font-size: 28px; color: var(--fout); }
+.hrBlok.goed { border-color: var(--goed); background: color-mix(in srgb, var(--goed) 10%, var(--kaart)); }
+.hrBlok.let { border-color: var(--let); background: color-mix(in srgb, var(--let) 14%, var(--kaart)); }
+.hrBlok.fout { border-color: var(--fout); background: color-mix(in srgb, var(--fout) 16%, var(--kaart)); }
+.hrBlok.goed .hart { animation: klop 1s infinite; }
+@keyframes klop { 0%,100% { transform: scale(1); } 15% { transform: scale(1.25); } }
+.profielBlok { padding: 10px 10px 12px; }
+#profiel { display: block; }
+.balk.dun { height: 5px; margin-top: 6px; }
+#stapBalk { background: var(--goed); }
+.volgende { margin-top: 8px; font-size: 16px; font-weight: 600; }
+.volgende .zacht { font-weight: 400; }
+.volgende.bijna { color: var(--let); }
+.tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.tegels .tegel { border-radius: 14px; padding: 10px 12px; }
+.tegels .middel { font-size: 28px; }
+#schermUit { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 9; padding: 8px 14px; opacity: .6; }
+/* schermvullend: alleen het display */
+body.scherm { padding-bottom: env(safe-area-inset-bottom); }
+body.scherm nav, body.scherm #verbKaart, body.scherm #bedienKaart, body.scherm .dashKop button,
+body.scherm #versieRij, body.scherm #geenTraining { display: none !important; }
+body.scherm main { max-width: none; padding: 10px 14px; }
+body.scherm .rest { font-size: clamp(90px, 26vw, 260px); }
+body.scherm .dashKop { font-size: 20px; padding-right: 56px; }
+@media (min-width: 700px) {
+  .dash { grid-template-columns: 1.4fr 1fr; }
+  .profielBlok, .tegels { grid-column: 1 / -1; }
+  body.scherm .rest { font-size: clamp(90px, 15vw, 240px); }
+  body.scherm .hrWaarde { font-size: clamp(64px, 9vw, 140px); }
+  body.scherm .doel { font-size: clamp(40px, 5vw, 72px); }
+  body.scherm .tegels .middel { font-size: clamp(28px, 3.4vw, 48px); }
+}
 </style>
 </head>
 <body>
 <main>
 
-<div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
+<div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.15 (28-11 20:32)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.16 (28-11 20:35)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
-<div class="kaart">
+<div class="kaart" id="verbKaart">
   <div class="rij" style="justify-content:space-between">
     <div class="status"><span class="stip" id="stipBand"></span><span id="txtBand">Loopband niet verbonden</span></div>
     <button id="knopBand">Verbind</button>
@@ -117,28 +163,47 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
     <p class="zacht">Kies er een bij Programma, of loop vrij en bekijk alleen je live gegevens hieronder.</p>
   </div>
 
-  <div id="stapKaart" class="kaart verborgen">
-    <div class="zacht" id="stapTeller"></div>
-    <div style="font-size:20px;font-weight:700;margin:4px 0" id="stapNaam"></div>
-    <div class="rij" style="justify-content:space-between;align-items:flex-end">
-      <div><div class="zacht">nog</div><div class="groot" id="stapRest">0:00</div></div>
-      <div style="text-align:right"><div class="zacht">doel</div><div class="middel" id="stapDoel">-</div></div>
+  <div class="dashKop">
+    <span id="stapTeller">Vrij lopen</span>
+    <span id="dTotRest"></span>
+    <button id="knopScherm" title="Schermvullend">⛶ Scherm</button>
+  </div>
+
+  <div class="dash">
+    <div id="stapKaart" class="blok stapBlok verborgen">
+      <div class="stapNaam" id="stapNaam"></div>
+      <div class="rest" id="stapRest">0:00</div>
+      <div class="balk"><div id="stapBalk"></div></div>
+      <div class="doelRij">
+        <div><div class="klein">doel</div><div class="doel"><span id="stapDoel">-</span><small> km/u</small></div></div>
+        <div style="text-align:right"><div class="klein">helling</div><div class="doel"><span id="stapHell">-</span><small>%</small></div></div>
+      </div>
+      <div class="advies verborgen" id="advies"></div>
     </div>
-    <div class="advies verborgen" id="advies"></div>
-    <div class="balk"><div id="voortgang"></div></div>
-    <div class="zacht" style="margin-top:6px" id="volgendeStap"></div>
-  </div>
 
-  <div class="raster">
-    <div class="tegel"><div class="zacht">Hartslag</div><div class="middel" id="vHr">-</div></div>
-    <div class="tegel"><div class="zacht" id="lSnel">Band km/u</div><div class="middel" id="vSnel">-</div></div>
-    <div class="tegel"><div class="zacht" id="lTempo">Tempo /km</div><div class="middel" id="vTempo">-</div></div>
-    <div class="tegel"><div class="zacht" id="lAfst">Afstand km</div><div class="middel" id="vAfst">-</div></div>
-    <div class="tegel"><div class="zacht" id="lHell">Helling %</div><div class="middel" id="vHell">-</div></div>
-    <div class="tegel"><div class="zacht">Totale tijd</div><div class="middel" id="vTijd">0:00</div></div>
-  </div>
+    <div class="blok hrBlok" id="hrBlok">
+      <div class="klein">hartslag</div>
+      <div class="hrWaarde"><span id="vHr">-</span><span class="hart">♥</span></div>
+      <div class="klein" id="hrZone"></div>
+    </div>
 
-  <div class="kaart" style="margin-top:12px">
+    <div class="blok profielBlok" id="profielBlok">
+      <svg id="profiel" width="100%" height="150" role="img" aria-label="Verloop van de training"></svg>
+      <div class="balk dun"><div id="voortgang"></div></div>
+      <div class="volgende" id="volgendeStap"></div>
+    </div>
+
+    <div class="tegels">
+      <div class="tegel"><div class="klein" id="lSnel">band km/u</div><div class="middel" id="vSnel">-</div></div>
+      <div class="tegel"><div class="klein" id="lTempo">tempo /km</div><div class="middel" id="vTempo">-</div></div>
+      <div class="tegel"><div class="klein" id="lAfst">afstand km</div><div class="middel" id="vAfst">-</div></div>
+      <div class="tegel"><div class="klein" id="lHell">helling %</div><div class="middel" id="vHell">-</div></div>
+      <div class="tegel"><div class="klein">tijd</div><div class="middel" id="vTijd">0:00</div></div>
+    </div>
+  </div>
+  <button id="schermUit" class="verborgen">✕</button>
+
+  <div class="kaart" id="bedienKaart" style="margin-top:12px">
     <div class="rij">
       <button class="hoofd" id="knopStart">Start</button>
       <button id="knopPauze" disabled>Pauze</button>
@@ -175,6 +240,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
   <h1>Instellingen</h1>
   <div class="kaart">
     <label class="rij"><input type="checkbox" id="optSpraak" checked> Gesproken aanwijzingen</label>
+    <label class="rij" style="margin-top:8px">Hartslagplafond <input type="number" id="optPlafond" min="100" max="200" style="width:90px"> slagen</label>
     <label class="rij" style="margin-top:8px"><input type="checkbox" id="optHelling" checked> Helling automatisch instellen</label>
     <label class="rij" style="margin-top:8px"><input type="checkbox" id="optInitKort" checked> Korte begroeting (zoals de iConsole-app); uit = volledige QZ-begroeting</label>
     <p class="zacht">Wijzigen werkt bij de volgende keer verbinden. Kijk dan of het display van de band aan blijft.</p>
@@ -880,7 +946,7 @@ const instelling = {
 };
 
 function kiesTraining(w) {
-  tr.workout = w; tr.stappen = plat(w.stappen); tr.i = 0; tr.totaal = 0; tr.inStap = 0; tr.loopt = false; tr.gestart = false;
+  tr.workout = w; tr.stappen = plat(w.stappen); tr.hrReeks = []; tr.i = 0; tr.totaal = 0; tr.inStap = 0; tr.loopt = false; tr.gestart = false;
   $("geenTraining").classList.add("verborgen");
   $("stapKaart").classList.remove("verborgen");
   knoppen(); toonStap();
@@ -1097,56 +1163,146 @@ function knoppen() {
       : "Twee manieren: laad de training als programma (de band volgt dan zelf), of druk op START op de console en zet de snelheid zelf; de app zegt wat het moet zijn.";
 }
 
+function stapDuur(s) {
+  if (s.sec != null) return s.sec;
+  if (s.meter != null && s.kmh) return s.meter / (s.kmh / 3.6);
+  return 60;
+}
+function huidigeHr() {
+  if (hr.waarde != null && Date.now() - hr.tijd < 5000) return { v: hr.waarde, bron: "" };
+  if (band.verbonden && band.hartslag > 0) return { v: band.hartslag, bron: " ✋" };
+  if (cross.verbonden && cross.hartslag) return { v: cross.hartslag, bron: "" };
+  return null;
+}
+const plafond = () => Number(opslag.lees("plafond", 146)) || 146;
+
 function toonStap() {
-  if (!tr.workout) return;
-  const s = tr.stappen[tr.i];
+  const s = tr.workout ? tr.stappen[tr.i] : null;
+  const totSec = tr.stappen.reduce((x, y) => x + stapDuur(y), 0);
+  const gedaan = tr.stappen.slice(0, tr.i).reduce((x, y) => x + stapDuur(y), 0) + (s ? Math.min(tr.inStap, stapDuur(s)) : 0);
+  if (!tr.workout) { $("stapTeller").textContent = tr.gestart ? "Vrij lopen" : "Geen training gekozen"; $("dTotRest").textContent = ""; tekenProfiel(); return; }
   if (!s) {
-    $("stapTeller").textContent = "Klaar";
-    $("stapNaam").textContent = "Training afgerond";
-    $("stapRest").textContent = mmss(tr.totaal); $("stapDoel").textContent = "";
-    $("advies").classList.add("verborgen"); $("volgendeStap").textContent = ""; $("voortgang").style.width = "100%";
-    return;
+    $("stapTeller").textContent = "Klaar · " + tr.workout.naam;
+    $("stapNaam").textContent = "Training afgerond 💪";
+    $("stapRest").textContent = mmss(tr.totaal); $("stapDoel").textContent = "–"; $("stapHell").textContent = "–";
+    $("stapBalk").style.width = "100%"; $("voortgang").style.width = "100%";
+    $("advies").classList.add("verborgen"); $("volgendeStap").textContent = "Goed gedaan. Vul na afloop de vragen in.";
+    $("dTotRest").textContent = ""; tekenProfiel(); return;
   }
-  $("stapTeller").textContent = "Stap " + (tr.i + 1) + " van " + tr.stappen.length + (s.ronde ? " · ronde " + s.ronde : "");
+  $("stapTeller").textContent = "Stap " + (tr.i + 1) + "/" + tr.stappen.length + (s.ronde ? " · ronde " + s.ronde : "");
   $("stapNaam").textContent = s.naam;
-  if (s.sec != null) $("stapRest").textContent = mmss(s.sec - tr.inStap);
+  let rest = null;
+  if (s.sec != null) { rest = s.sec - tr.inStap; $("stapRest").textContent = mmss(Math.max(0, rest)); }
   else if (s.meter != null) $("stapRest").textContent = Math.max(0, Math.round(s.meter - ((band.afstand || 0) - tr.stapStartAfst) * 1000)) + " m";
   else $("stapRest").textContent = "lap";
-  $("stapDoel").textContent = s.kmh ? komma(s.kmh) : s.watt != null ? s.watt + " W" : s.weerstand != null ? "R" + s.weerstand : (s.hartslag || "–");
+  $("stapBalk").style.width = Math.min(100, (Math.min(tr.inStap, stapDuur(s)) / stapDuur(s)) * 100) + "%";
+  $("stapDoel").textContent = s.kmh ? komma(s.kmh) : s.watt != null ? s.watt + " W" : s.weerstand != null ? "R" + s.weerstand : "–";
+  $("stapHell").textContent = s.helling != null ? komma(s.helling, 0) : s.kmh ? "0" : "–";
   const a = $("advies");
   if (s.kmh && band.snelheid != null && tr.loopt) {
     const v = s.kmh - band.snelheid;
     a.classList.remove("verborgen");
-    if (Math.abs(v) <= 0.15) { a.className = "advies goed"; a.textContent = "Goed tempo"; }
-    else { a.className = "advies let"; a.textContent = (v > 0 ? "Omhoog " : "Omlaag ") + komma(Math.abs(v)) + " km/u"; }
+    if (Math.abs(v) <= 0.15) { a.className = "advies goed"; a.textContent = "✓ Op tempo"; }
+    else { a.className = "advies let"; a.textContent = (v > 0 ? "▲ Omhoog " : "▼ Omlaag ") + komma(Math.abs(v)) + " km/u"; }
   } else a.classList.add("verborgen");
-  const totSec = tr.stappen.reduce((x, y) => x + (y.sec || 0), 0);
-  const gedaan = tr.stappen.slice(0, tr.i).reduce((x, y) => x + (y.sec || 0), 0) + Math.min(tr.inStap, s.sec || 0);
   $("voortgang").style.width = totSec ? Math.min(100, (gedaan / totSec) * 100) + "%" : "0";
-  const n = tr.stappen[tr.i + 1];
-  $("volgendeStap").textContent = n ? "Hierna: " + n.naam + " · " + duurTekst(n) : "Laatste stap";
+  $("dTotRest").textContent = "nog " + mmss(Math.max(0, totSec - gedaan)) + " · " + Math.round(totSec ? gedaan / totSec * 100 : 0) + "%";
+  const n = tr.stappen[tr.i + 1], vn = $("volgendeStap");
+  if (n) {
+    const doel = [n.kmh ? komma(n.kmh) + " km/u" : "", n.helling ? komma(n.helling, 0) + "%" : ""].filter(Boolean).join(" · ");
+    vn.textContent = "Hierna: " + n.naam + " ";
+    const z = document.createElement("span"); z.className = "zacht"; z.textContent = (doel ? doel + " · " : "") + duurTekst(n); vn.append(z);
+    vn.classList.toggle("bijna", rest != null && rest <= 10 && tr.loopt);
+  } else { vn.textContent = "Laatste stap"; vn.classList.remove("bijna"); }
+  tekenProfiel();
 }
 
+// Profiel van de training: blokken op snelheid, gedaan deel groen, positie en hartslaglijn.
+function tekenProfiel() {
+  const svg = $("profiel"); if (!svg) return;
+  const W = Math.max(200, svg.clientWidth || 320), H = svg.clientHeight || 150, ns = "http://www.w3.org/2000/svg";
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.replaceChildren();
+  const st = tr.workout ? tr.stappen : [];
+  const r = tr.hrReeks || [];
+  $("profielBlok").classList.toggle("verborgen", !st.length && r.length < 2);
+  const el = (n, at, txt) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+  const css = getComputedStyle(document.documentElement), kl = (v) => css.getPropertyValue(v).trim();
+  const tot = st.reduce((x, y) => x + stapDuur(y), 0) || Math.max(60, tr.totaal);
+  const ks = st.map((s) => s.kmh).filter(Boolean);
+  const vMax = ks.length ? Math.max(...ks) + 0.5 : 10, vMin = ks.length ? Math.max(0, Math.min(...ks) - 1.5) : 0;
+  const boven = 18, onder = H - 4, y = (v) => onder - ((v - vMin) / (vMax - vMin || 1)) * (onder - boven);
+  const posX = (t) => (t / tot) * W;
+  const nuT = st.length
+    ? st.slice(0, tr.i).reduce((x, y2) => x + stapDuur(y2), 0) + (st[tr.i] ? Math.min(tr.inStap, stapDuur(st[tr.i])) : 0)
+    : tr.totaal;
+  let t = 0;
+  st.forEach((s, i) => {
+    const d = stapDuur(s), x = posX(t), w = Math.max(1, posX(t + d) - x - 1);
+    const top = s.kmh ? y(s.kmh) : onder - 20;
+    const kleur = i < tr.i ? kl("--goed") : i === tr.i ? kl("--accent") : kl("--zacht");
+    el("rect", { x, y: top, width: w, height: onder - top, rx: 3, fill: kleur, "fill-opacity": i === tr.i ? 0.9 : i < tr.i ? 0.55 : 0.28 });
+    if (s.helling) el("rect", { x, y: top - 4, width: w, height: 3, fill: kl("--let") });
+    if (s.kmh && w > 34) el("text", { x: x + w / 2, y: top - 6, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: kl("--zacht") }, komma(s.kmh));
+    t += d;
+  });
+  if (r.length > 1) {
+    const hMin = 80, hMax = 190, yh = (v) => onder - ((Math.min(hMax, Math.max(hMin, v)) - hMin) / (hMax - hMin)) * (onder - boven);
+    el("line", { x1: 0, x2: W, y1: yh(plafond()), y2: yh(plafond()), stroke: kl("--fout"), "stroke-dasharray": "4 4", "stroke-opacity": 0.6 });
+    el("text", { x: 4, y: yh(plafond()) - 3, "font-size": 10, fill: kl("--fout") }, "plafond " + plafond());
+    el("polyline", { points: r.map((p) => posX(p.t).toFixed(1) + "," + yh(p.hr).toFixed(1)).join(" "), fill: "none", stroke: kl("--fout"), "stroke-width": 2, "stroke-linejoin": "round" });
+  }
+  if (st.length || r.length > 1) {
+    const xp = Math.min(W - 1, posX(nuT));
+    el("line", { x1: xp, x2: xp, y1: 0, y2: H, stroke: kl("--tekst"), "stroke-width": 2 });
+    el("circle", { cx: xp, cy: 6, r: 5, fill: kl("--tekst") });
+  }
+}
+window.addEventListener("resize", () => tekenProfiel());
+
 function toonLive() {
-  const vers = hr.waarde != null && Date.now() - hr.tijd < 5000;
-  $("vHr").textContent = vers ? hr.waarde
-    : (band.verbonden && band.hartslag > 0) ? band.hartslag + " ✋"
-    : (cross.verbonden && cross.hartslag ? cross.hartslag : "-");
+  const h = huidigeHr();
+  $("vHr").textContent = h ? h.v + h.bron : "-";
+  const blok = $("hrBlok"); blok.classList.remove("goed", "let", "fout");
+  if (h) {
+    const p = plafond();
+    const zone = h.v > p + 5 ? "fout" : h.v > p ? "let" : "goed";
+    blok.classList.add(zone);
+    $("hrZone").textContent = zone === "goed" ? "onder plafond " + p : zone === "let" ? "op plafond " + p + ", rustig aan" : "boven plafond " + p + ", tempo omlaag";
+  } else $("hrZone").textContent = "Verbind horloge (Deel hartslag)";
+  if (h && tr.loopt) {
+    tr.hrReeks = tr.hrReeks || [];
+    const l = tr.hrReeks[tr.hrReeks.length - 1];
+    if (!l || tr.totaal - l.t >= 2) tr.hrReeks.push({ t: tr.totaal, hr: h.v });
+  }
   $("vTijd").textContent = mmss(tr.totaal);
   if (cross.verbonden && !band.verbonden) {
-    $("lSnel").textContent = "Snelheid km/u"; $("vSnel").textContent = cross.snelheid != null ? komma(cross.snelheid) : "-";
-    $("lTempo").textContent = "Passen /min"; $("vTempo").textContent = cross.cadans != null ? cross.cadans : "-";
-    $("lAfst").textContent = "Vermogen W"; $("vAfst").textContent = cross.vermogen != null ? cross.vermogen : "-";
-    $("lHell").textContent = "Weerstand"; $("vHell").textContent = cross.weerstandNiveau() ?? "-";
+    $("lSnel").textContent = "snelheid km/u"; $("vSnel").textContent = cross.snelheid != null ? komma(cross.snelheid) : "-";
+    $("lTempo").textContent = "passen /min"; $("vTempo").textContent = cross.cadans != null ? cross.cadans : "-";
+    $("lAfst").textContent = "vermogen W"; $("vAfst").textContent = cross.vermogen != null ? cross.vermogen : "-";
+    $("lHell").textContent = "weerstand"; $("vHell").textContent = cross.weerstandNiveau() ?? "-";
     return;
   }
-  $("lSnel").textContent = "Band km/u"; $("lTempo").textContent = "Tempo /km"; $("lAfst").textContent = "Afstand km"; $("lHell").textContent = "Helling %";
+  $("lSnel").textContent = "band km/u"; $("lTempo").textContent = "tempo /km"; $("lAfst").textContent = "afstand km"; $("lHell").textContent = "helling %";
   $("vSnel").textContent = band.snelheid != null ? komma(band.snelheid) : "-";
   $("vTempo").textContent = band.snelheid ? mmss(3600 / band.snelheid) : "-";
   $("vAfst").textContent = band.afstand != null ? komma(band.afstand, 2) : "-";
   $("vHell").textContent = band.helling != null ? band.helling : "-";
-  $("vTijd").textContent = mmss(tr.totaal);
 }
+
+// Schermvullend display (de band heeft zelf geen scherm)
+function schermModus(aan) {
+  document.body.classList.toggle("scherm", aan);
+  $("schermUit").classList.toggle("verborgen", !aan);
+  try {
+    if (aan && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    if (!aan && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) {}
+  if (aan) vraagWakker();
+  setTimeout(tekenProfiel, 50);
+}
+$("knopScherm").onclick = () => { wissel("tabTraining"); schermModus(true); };
+$("schermUit").onclick = () => schermModus(false);
 
 // Scherm aan houden tijdens het lopen
 let wakker = null;
@@ -1189,7 +1345,7 @@ $("knopTestLang").onclick = () => {
   const p = testProgrammaLang();
   // Toon de test ook als training op het scherm.
   tr.workout = { naam: "Uitgebreide test", stappen: [] };
-  tr.stappen = testStappen();
+  tr.stappen = testStappen(); tr.hrReeks = [];
   tr.i = 0; tr.totaal = 0; tr.inStap = 0; tr.gestart = false; tr.loopt = false;
   $("geenTraining").classList.add("verborgen"); $("stapKaart").classList.remove("verborgen");
   wissel("tabTraining");
@@ -1210,6 +1366,8 @@ function handSnel(d) {
   band.zetSnelheid((band.snelheid || 0) + d, instelling.formaat);
 }
 $("optSpraak").checked = opslag.lees("spraak", true);
+$("optPlafond").value = plafond();
+$("optPlafond").onchange = () => { opslag.schrijf("plafond", Number($("optPlafond").value) || 146); toonLive(); tekenProfiel(); };
 $("optHelling").checked = opslag.lees("helling", true);
 $("optSpraak").onchange = () => opslag.schrijf("spraak", $("optSpraak").checked);
 $("optHelling").onchange = () => opslag.schrijf("helling", $("optHelling").checked);
@@ -1269,7 +1427,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.15 (28-11 20:32)";
+const VERSIE = "1.16 (28-11 20:35)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
