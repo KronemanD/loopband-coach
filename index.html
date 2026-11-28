@@ -70,7 +70,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 
 <div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.13 (28-11 17:54)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.14 (28-11 18:22)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -828,12 +828,15 @@ const hr = {
   async verbind() {
     if (!navigator.bluetooth) return;
     zetHr("bezig", "Hartslag zoeken…");
+    this.dev = null;
     try {
       // Garmin zet de hartslagdienst niet altijd in de advertentie; daarom ook op naam zoeken.
-      this.dev = await navigator.bluetooth.requestDevice({
-        filters: [{ services: ["heart_rate"] }, { namePrefix: "Venu" }, { namePrefix: "Forerunner" }, { namePrefix: "HRM" }],
-        optionalServices: ["heart_rate"]
-      });
+      // Na een mislukte poging: alle apparaten tonen, om te zien wat de telefoon wél ziet.
+      log("HR zoeken" + (this.breed ? " (breed: alle apparaten)" : ""));
+      this.dev = await navigator.bluetooth.requestDevice(this.breed
+        ? { acceptAllDevices: true, optionalServices: ["heart_rate"] }
+        : { filters: [{ services: ["heart_rate"] }, { namePrefix: "Venu" }, { namePrefix: "Forerunner" }, { namePrefix: "HRM" }], optionalServices: ["heart_rate"] });
+      log("HR gekozen: " + (this.dev.name || "(geen naam)"));
       this.dev.addEventListener("gattserverdisconnected", () => { zetHr("", "Hartslag verbroken"); this.waarde = null; });
       const s = await this.dev.gatt.connect();
       const c = await (await s.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
@@ -846,9 +849,18 @@ const hr = {
       await c.startNotifications();
       zetHr("ok", "Hartslag: " + (this.dev.name || "verbonden"));
     } catch (e) {
-      log("HR fout: " + e.name + " " + e.message);
-      const geenDienst = /service|NotFound/i.test(e.message) && this.dev;
-      zetHr("", geenDienst ? "Horloge gevonden, maar zendt geen hartslag uit" : "Hartslag: " + e.message);
+      const tekst = (e && (e.message || e.name)) || String(e);
+      log("HR fout: " + (e && e.name) + " / " + tekst);
+      if (this.dev && /service|NotFound|GATT/i.test(tekst)) {
+        zetHr("", "Apparaat gevonden, maar het zendt geen hartslag uit");
+      } else if (/cancel|NotFound|no device/i.test(tekst) || !this.dev) {
+        zetHr("", "Niet gevonden. Tik op 'Breed' om alle apparaten te zien");
+      } else {
+        zetHr("", "Hartslag: " + tekst);
+      }
+      this.breed = !this.breed;
+      $("knopHr").textContent = this.breed ? "Breed" : "Verbind";
+      this.dev = null;
     }
   }
 };
@@ -936,12 +948,22 @@ function bandMotorVeranderd(loopt) {
   if (loopt) {
     if (tr.wachtOpMotor || (tr.workout && !tr.gestart)) { tr.wachtOpMotor = false; melding(band.programma ? "Programma loopt." : "Band loopt."); beginLopen(); }
     else if (tr.gestart && !tr.loopt) { melding("Band loopt weer."); beginLopen(); }
+  } else if (band.programma && band.tijd === 0) {
+    // Programma helemaal afgelopen: de console stopt zelf op 0:00.
+    band.programma = null;
+    tr.loopt = false; tr.gestart = false;
+    clearInterval(tr.timer);
+    if (tr.stappen.length) tr.i = tr.stappen.length;
+    bewaarSessie();
+    melding("Programma afgerond.");
+    if (!controle.actief) spreek("Training klaar. Goed gedaan.");
+    knoppen(); toonStap(); toonLive();
   } else if (tr.loopt) {
     tr.loopt = false;
     clearInterval(tr.timer);
     melding("Band staat stil; training gepauzeerd.");
     spreek("Band gestopt. Training gepauzeerd");
-    knoppen();
+    knoppen(); toonStap();
   }
 }
 
@@ -1244,7 +1266,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.13 (28-11 17:54)";
+const VERSIE = "1.14 (28-11 18:22)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
