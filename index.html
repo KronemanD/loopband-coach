@@ -190,7 +190,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.20 (28-11 20:58)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.21 (28-11 21:02)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -1164,7 +1164,6 @@ async function laadProgramma(p, autoStart) {
   else melding("Programma klaar. Druk op Start (of op START op de console).");
 }
 function stopTraining() {
-  if (!confirm("Training stoppen?")) return;
   tr.loopt = false; tr.gestart = false;
   clearInterval(tr.timer);
   if (band.initKlaar) band.stop();
@@ -1439,7 +1438,6 @@ function magLaden() {
 $("knopProgramma").onclick = () => {
   if (!magLaden()) return;
   const p = maakProgramma(tr.stappen);
-  if (!p.fout && !confirm("Programma van " + p.minuten + " minuten naar de band sturen? De console voert de snelheden daarna zelf uit. Stoppen doe je met de STOP-knop.")) return;
   laadProgramma(p, false);
 };
 $("knopTestProg").onclick = () => {
@@ -1538,7 +1536,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.20 (28-11 20:58)";
+const VERSIE = "1.21 (28-11 21:02)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
