@@ -107,7 +107,8 @@ body.scherm nav, body.scherm #verbKaart, body.scherm #bedienKaart,
 body.scherm #versieRij, body.scherm #geenTraining { display: none !important; }
 body.scherm.bedien #bedienKaart { display: flex !important; flex-wrap: wrap; gap: 6px; flex: none; margin: .8vh 0 0; padding: 8px 10px; }
 body.scherm #bedienKaart .rij { display: contents; }
-body.scherm #bedienKaart button { flex: 1 1 110px; margin: 0 !important; width: auto !important; }
+body.scherm #bedienKaart button { flex: 1 1 110px; margin: 0 !important; width: auto !important; font-size: 15px; padding: 9px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: portrait) { body.scherm.bedien .tegels { display: none; } }
 body.scherm #progStatus { flex-basis: 100%; font-size: 13px; }
 body.scherm #progStatus:empty { display: none; }
 body.scherm.bedien .rest { font-size: min(12vh, 24vw); }
@@ -156,6 +157,28 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
   body.scherm .klein { font-size: min(2.2vh, 16px); }
   body.scherm .hart { font-size: min(7vh, 48px); }
 }
+/* Schalen op de echte hoogte van het blok (container query), zodat niets overlapt,
+   ook niet als de bediening onderin staat of de browserbalk ruimte inneemt. */
+@supports (container-type: size) {
+  body.scherm .stapBlok { container-type: size; justify-content: space-evenly; }
+  body.scherm .stapBlok > * { flex: none; }
+  body.scherm .stapNaam { font-size: min(8cqh, 6cqw, 30px); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.scherm .rest { font-size: min(40cqh, 30cqw); margin: 0; line-height: 1; }
+  body.scherm .stapBlok .balk { margin-top: 0; }
+  body.scherm .doelRij { margin-top: 0; }
+  body.scherm .stapBlok .klein { font-size: min(4.5cqh, 16px); }
+  body.scherm .doel { font-size: min(13cqh, 12cqw); }
+  body.scherm .doel small { font-size: min(5cqh, 18px); }
+  body.scherm .advies { font-size: min(6cqh, 24px); padding: 1cqh 10px; margin-top: 0; }
+  body.scherm.bedien .advies { display: block; }
+  body.scherm.bedien .advies.verborgen { display: none; }
+  @media (orientation: landscape) {
+    body.scherm .hrBlok { container-type: size; }
+    body.scherm .hrWaarde { font-size: min(50cqh, 32cqw); }
+    body.scherm .hart { font-size: min(18cqh, 60px); }
+    body.scherm .hrBlok .klein { font-size: min(6cqh, 18px); }
+  }
+}
 @media (min-width: 700px) {
   body:not(.scherm) .dash { grid-template-columns: 1.4fr 1fr; }
   body:not(.scherm) .profielBlok, body:not(.scherm) .tegels { grid-column: 1 / -1; }
@@ -167,7 +190,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.19 (28-11 20:49)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.20 (28-11 20:58)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -262,7 +285,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
       <button id="knopPauze" disabled>Pauze</button>
       <button class="stop" id="knopStop" disabled>Stop</button>
     </div>
-    <button id="knopProgramma" style="width:100%;margin-top:8px" disabled>Training als programma naar de band</button>
+    <button id="knopProgramma" style="width:100%;margin-top:8px" disabled>Programma naar band</button>
     <p class="zacht" id="progStatus"></p>
     <div class="rij" style="margin-top:8px">
       <button id="knopVorige" disabled>‹ Stap</button>
@@ -1515,7 +1538,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.19 (28-11 20:49)";
+const VERSIE = "1.20 (28-11 20:58)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
