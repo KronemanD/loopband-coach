@@ -96,7 +96,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 .tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .tegels .tegel { border-radius: 14px; padding: 10px 12px; }
 .tegels .middel { font-size: 28px; }
-.kopKnop { padding: 4px 12px; font-size: 20px; line-height: 1; background: var(--knop); }
+.dashKop .kopKnop { padding: 6px 14px; min-width: 48px; min-height: 40px; font-size: 20px; font-weight: 700; line-height: 1; background: var(--knop); border: 1px solid var(--lijn); }
 .icos { display: flex; gap: 4px; }
 .ico { padding: 4px; background: none; border-radius: 8px; line-height: 0; }
 .ico svg { width: 22px; height: 22px; fill: currentColor; }
@@ -192,7 +192,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.22 (28-11 21:03)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.23 (28-11 21:06)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -237,7 +237,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
   </div>
 
   <div class="dashKop">
-    <button id="knopTerug" class="kopKnop" title="Terug naar programma">‹</button>
+    <button id="knopTerug" class="kopKnop" title="Terug naar programma">‹ Terug</button>
     <span id="stapTeller">Vrij lopen</span>
     <span id="dTotRest"></span>
     <span class="icos">
@@ -1265,7 +1265,19 @@ function toonStap() {
   const s = tr.workout ? tr.stappen[tr.i] : null;
   const totSec = tr.stappen.reduce((x, y) => x + stapDuur(y), 0);
   const gedaan = tr.stappen.slice(0, tr.i).reduce((x, y) => x + stapDuur(y), 0) + (s ? Math.min(tr.inStap, stapDuur(s)) : 0);
-  if (!tr.workout) { $("stapTeller").textContent = tr.gestart ? "Vrij lopen" : "Geen training gekozen"; $("dTotRest").textContent = ""; tekenProfiel(); return; }
+  $("stapKaart").classList.remove("verborgen");
+  if (!tr.workout) {
+    // Vrij lopen: grote looptijd, doel uit; kies een training via ‹ Terug.
+    $("stapTeller").textContent = "Vrij lopen";
+    $("stapNaam").textContent = tr.gestart ? "Vrij lopen" : "Geen training gekozen, tik op ‹ Terug";
+    $("stapRest").textContent = mmss(tr.totaal);
+    $("stapDoel").textContent = band.snelheid != null ? komma(band.snelheid) : "–";
+    $("lDoel1").textContent = "snelheid"; $("uDoel1").textContent = " km/u";
+    $("lDoel2").textContent = "helling"; $("uDoel2").textContent = "%";
+    $("stapHell").textContent = band.helling != null ? band.helling : "–";
+    $("stapBalk").style.width = "0"; $("advies").classList.add("verborgen");
+    $("dTotRest").textContent = ""; tekenProfiel(); return;
+  }
   if (!s) {
     $("stapTeller").textContent = "Klaar · " + tr.workout.naam;
     $("stapNaam").textContent = "Training afgerond 💪";
@@ -1538,7 +1550,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.22 (28-11 21:03)";
+const VERSIE = "1.23 (28-11 21:06)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
