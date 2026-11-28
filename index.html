@@ -498,17 +498,14 @@ const band = {
     this.snelheid = (m(b[12]) * 100 + m(b[13])) / 10;
     this.helling = m(b[14]);
     // DTM3500i: status 03 04 02 zowel stil als lopend; "klaar" (03 02 bij QZ) komt niet voor.
-    // Gezien 28-11: na A5 02 schakelt de console na ~5 s van "03 04" naar "03 02" en wacht dan.
-    // QZ stuurt precies bij 03 02 het startcommando; wij doen dat ook (één keer per overgang).
+    // DTM3500i, vastgesteld 28-11:
+    //   03 04 02 = stand-by / "virtueel lopen" (na A5 02 telt de console, maar de motor draait niet)
+    //   03 02 0x = motor draait (pas na de fysieke STARTknop op de console)
     const status = hex([b[15], b[16], b[17]]);
-    const wasKlaar = (this.status || "").startsWith("03 02");
-    if (status !== this.status) log("BAND status " + status);
+    if (status !== this.status) log("BAND status " + status + (b[16] === 0x02 ? " (motor draait)" : " (motor stil)"));
     this.status = status;
+    this.motor = b[16] === 0x02;
     this.klaar = true;
-    if (b[15] === 0x03 && b[16] === 0x02 && !wasKlaar && tr.loopt && Date.now() - (this.laatsteStart || 0) > 3000) {
-      log("BAND meldt klaar (03 02): start nogmaals");
-      this.start();
-    }
     toonLive();
   },
   start() { log("BAND start"); this.laatsteStart = Date.now(); return this.stuur(frame(0xa5, [0x02])); },
