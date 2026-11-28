@@ -70,7 +70,7 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 
 <div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.10 (28-11 17:43)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.11 (28-11 17:44)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -936,6 +936,17 @@ function tik() {
   const nu = performance.now();
   const dt = (nu - tr.laatst) / 1000; tr.laatst = nu;
   tr.totaal += dt; tr.inStap += dt;
+  // Programmamodus: de console telt af; volg de stap op die klok.
+  if (band.programma && band.motor && band.tijd != null && tr.stappen.length && band.programma.minuten) {
+    const verstreken = band.programma.minuten * 60 - band.tijd;
+    let rest = verstreken, i = 0;
+    while (i < tr.stappen.length - 1 && tr.stappen[i].sec != null && rest >= tr.stappen[i].sec) { rest -= tr.stappen[i].sec; i++; }
+    tr.totaal = verstreken;
+    tr.inStap = rest;
+    if (i !== tr.i) { tr.i = i; pasStapToe(true, false); }
+    toonStap(); toonLive();
+    return;
+  }
   const s = tr.stappen[tr.i];
   if (s) {
     let klaar = false;
@@ -1142,7 +1153,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.10 (28-11 17:43)";
+const VERSIE = "1.11 (28-11 17:44)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
