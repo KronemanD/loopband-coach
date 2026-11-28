@@ -96,15 +96,30 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
 .tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .tegels .tegel { border-radius: 14px; padding: 10px 12px; }
 .tegels .middel { font-size: 28px; }
-#schermUit { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 9; padding: 8px 14px; opacity: .6; }
+.kopKnop { padding: 4px 12px; font-size: 20px; line-height: 1; background: var(--knop); }
+.icos { display: flex; gap: 4px; }
+.ico { padding: 4px; background: none; border-radius: 8px; line-height: 0; }
+.ico svg { width: 22px; height: 22px; fill: currentColor; }
+.ico.ok { color: var(--goed); } .ico.bezig { color: var(--let); } .ico.fout { color: var(--fout); opacity: .8; }
 /* schermvullend: alleen het display, altijd passend zonder scrollen */
 body.scherm { padding: 0; overflow: hidden; }
-body.scherm nav, body.scherm #verbKaart, body.scherm #bedienKaart, body.scherm .dashKop button,
+body.scherm nav, body.scherm #verbKaart, body.scherm #bedienKaart,
 body.scherm #versieRij, body.scherm #geenTraining { display: none !important; }
+body.scherm.bedien #bedienKaart { display: flex !important; flex-wrap: wrap; gap: 6px; flex: none; margin: .8vh 0 0; padding: 8px 10px; }
+body.scherm #bedienKaart .rij { display: contents; }
+body.scherm #bedienKaart button { flex: 1 1 110px; margin: 0 !important; width: auto !important; }
+body.scherm #progStatus { flex-basis: 100%; font-size: 13px; }
+body.scherm #progStatus:empty { display: none; }
+body.scherm.bedien .rest { font-size: min(12vh, 24vw); }
+body.scherm.bedien .doel { font-size: min(5vh, 10vw); }
+body.scherm.bedien .advies { display: none; }
+body.scherm #bedienKaart h2, body.scherm #handBand, body.scherm #handCross, body.scherm #sturingUitleg { display: none !important; }
+body.scherm #bedienKaart button { padding: 10px 12px; }
+body.scherm #progStatus { margin: 4px 0 0; }
 body.scherm main { max-width: none; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
   padding: calc(6px + env(safe-area-inset-top)) 10px calc(6px + env(safe-area-inset-bottom)); }
 body.scherm #tabTraining { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-body.scherm .dashKop { flex: none; margin: 0 0 .8vh; font-size: min(2.4vh, 18px); padding-right: 52px; min-height: 34px; }
+body.scherm .dashKop { flex: none; margin: 0 0 .8vh; font-size: min(2.4vh, 18px); min-height: 34px; }
 body.scherm .dash { flex: 1; min-height: 0; min-width: 0; gap: 1vh; grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto auto; }
 body.scherm .blok { border-radius: 16px; }
@@ -135,6 +150,9 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
   body.scherm .stapNaam { font-size: min(3.6vh, 2.6vw); }
   body.scherm #profiel { height: 14vh; }
   body.scherm .tegels .middel { font-size: min(5.5vh, 3.6vw); }
+  body.scherm.bedien .rest { font-size: min(19vh, 14vw); }
+  body.scherm.bedien .hrWaarde { font-size: min(15vh, 10vw); }
+  body.scherm.bedien .doel { font-size: min(7vh, 5vw); }
   body.scherm .klein { font-size: min(2.2vh, 16px); }
   body.scherm .hart { font-size: min(7vh, 48px); }
 }
@@ -149,7 +167,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.18 (28-11 20:41)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.19 (28-11 20:49)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -194,9 +212,15 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
   </div>
 
   <div class="dashKop">
+    <button id="knopTerug" class="kopKnop" title="Terug naar programma">‹</button>
     <span id="stapTeller">Vrij lopen</span>
     <span id="dTotRest"></span>
-    <button id="knopScherm" title="Schermvullend">⛶ Scherm</button>
+    <span class="icos">
+      <button class="ico fout" id="icoBand" title="Loopband"><svg viewBox="0 0 24 24"><path d="M3 17h15l3-11h-2.5l-2.6 9H3z"/><circle cx="5" cy="20" r="1.6"/><circle cx="16" cy="20" r="1.6"/></svg></button>
+      <button class="ico fout" id="icoCross" title="Crosstrainer"><svg viewBox="0 0 24 24"><path d="M7 3l3 9-4 8h2.5l3.5-7 3.5 7H18l-4-8 3-9h-2.4L12 10.5 9.4 3z"/></svg></button>
+      <button class="ico fout" id="icoHr" title="Hartslag"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.6 4.6 0 018-3 4.6 4.6 0 018 3c0 5.8-8 11-8 11z"/></svg></button>
+    </span>
+    <button id="knopBedien" class="kopKnop" title="Bediening">☰</button>
   </div>
 
   <div class="dash">
@@ -205,8 +229,8 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
       <div class="rest" id="stapRest">0:00</div>
       <div class="balk"><div id="stapBalk"></div></div>
       <div class="doelRij">
-        <div><div class="klein">doel</div><div class="doel"><span id="stapDoel">-</span><small> km/u</small></div></div>
-        <div style="text-align:right"><div class="klein">helling</div><div class="doel"><span id="stapHell">-</span><small>%</small></div></div>
+        <div><div class="klein" id="lDoel1">doel</div><div class="doel"><span id="stapDoel">-</span><small id="uDoel1"> km/u</small></div></div>
+        <div style="text-align:right"><div class="klein" id="lDoel2">helling</div><div class="doel"><span id="stapHell">-</span><small id="uDoel2">%</small></div></div>
       </div>
       <div class="advies verborgen" id="advies"></div>
     </div>
@@ -231,7 +255,6 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
       <div class="tegel"><div class="klein">tijd</div><div class="middel" id="vTijd">0:00</div></div>
     </div>
   </div>
-  <button id="schermUit" class="verborgen">✕</button>
 
   <div class="kaart" id="bedienKaart" style="margin-top:12px">
     <div class="rij">
@@ -491,6 +514,7 @@ function wissel(id) {
   for (const s of ["tabProgramma", "tabDetail", "tabTraining", "tabMeer"]) $(s).classList.toggle("verborgen", s !== id);
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("actief", b.dataset.tab === id || (id === "tabDetail" && b.dataset.tab === "tabProgramma")));
   window.scrollTo(0, 0);
+  if (typeof schermModus === "function") schermModus(id === "tabTraining");
 }
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => wissel(b.dataset.tab)));
 
@@ -826,7 +850,7 @@ const band = {
   }
 };
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
-function zetBand(st, t) { $("stipBand").className = "stip " + st; $("txtBand").textContent = t; $("knopBand").textContent = st === "ok" ? "Opnieuw" : "Verbind"; }
+function zetBand(st, t) { zetIco("icoBand", st); $("stipBand").className = "stip " + st; $("txtBand").textContent = t; $("knopBand").textContent = st === "ok" ? "Opnieuw" : "Verbind"; }
 
 // ======================================================================
 //  Crosstrainer: FTMS (0x1826) met Control Point (0x2AD9)
@@ -917,7 +941,7 @@ const cross = {
   zetVermogen(w) { w = Math.max(0, Math.round(w)); log("CROSS vermogen " + w); return this.stuur([0x05, w & 0xff, (w >> 8) & 0xff]); },
   weerstandNiveau() { return this.weerstand == null ? null : (this.weerstand >= 30 ? Math.round(this.weerstand / 10) : this.weerstand); }
 };
-function zetCross(st, t) { $("stipCross").className = "stip " + st; $("txtCross").textContent = t; $("knopCross").textContent = st === "ok" ? "Opnieuw" : "Verbind"; }
+function zetCross(st, t) { zetIco("icoCross", st); $("stipCross").className = "stip " + st; $("txtCross").textContent = t; $("knopCross").textContent = st === "ok" ? "Opnieuw" : "Verbind"; }
 
 // ======================================================================
 //  Hartslag (Venu 3: "Hartslag uitzenden")
@@ -963,7 +987,7 @@ const hr = {
     }
   }
 };
-function zetHr(st, t) { $("stipHr").className = "stip " + st; $("txtHr").textContent = t; }
+function zetHr(st, t) { zetIco("icoHr", st); $("stipHr").className = "stip " + st; $("txtHr").textContent = t; }
 
 // ======================================================================
 //  Training
@@ -1071,8 +1095,8 @@ async function beginLopen() {
   const eersteKeer = !tr.gestart;
   if (eersteKeer) { tr.gestart = true; tr.stapStartAfst = band.afstand || 0; }
   tr.loopt = true;
-  if (eersteKeer) schermHandUit = false;
-  if (!schermHandUit) schermModus(true);
+  bedienOpen = false;
+  setTimeout(tekenProfiel, 50);
   if (cross.bestuurd) await cross.start();
   vraagWakker();
   tr.laatst = performance.now();
@@ -1176,12 +1200,14 @@ function bewaarSessie() {
 }
 
 function knoppen() {
+  document.body.classList.toggle("bedien", !tr.loopt || bedienOpen);
   $("knopStart").disabled = tr.loopt;
   $("knopStart").textContent = tr.gestart && !tr.loopt ? "Hervat" : "Start";
   $("knopPauze").disabled = !tr.loopt;
   $("knopStop").disabled = !tr.gestart;
   $("knopVolgende").disabled = !tr.gestart || !tr.stappen.length;
   $("knopVorige").disabled = !tr.gestart || tr.i === 0;
+  $("knopProgramma").classList.toggle("verborgen", modus() === "cross");
   $("knopProgramma").disabled = !band.initKlaar || !tr.workout || tr.loopt || band.uploaden || band.motor;
   $("knopTestProg").disabled = !!(band.uploaden || band.motor);
   $("knopTestLang").disabled = !!(band.uploaden || band.motor);
@@ -1209,6 +1235,9 @@ function huidigeHr() {
 const plafond = () => Number(opslag.lees("plafond", 146)) || 146;
 
 function toonStap() {
+  const m = modus();
+  $("icoBand").classList.toggle("verborgen", m === "cross" && !band.verbonden);
+  $("icoCross").classList.toggle("verborgen", m === "band" && !cross.verbonden);
   const s = tr.workout ? tr.stappen[tr.i] : null;
   const totSec = tr.stappen.reduce((x, y) => x + stapDuur(y), 0);
   const gedaan = tr.stappen.slice(0, tr.i).reduce((x, y) => x + stapDuur(y), 0) + (s ? Math.min(tr.inStap, stapDuur(s)) : 0);
@@ -1228,10 +1257,23 @@ function toonStap() {
   else if (s.meter != null) $("stapRest").textContent = Math.max(0, Math.round(s.meter - ((band.afstand || 0) - tr.stapStartAfst) * 1000)) + " m";
   else $("stapRest").textContent = "lap";
   $("stapBalk").style.width = Math.min(100, (Math.min(tr.inStap, stapDuur(s)) / stapDuur(s)) * 100) + "%";
-  $("stapDoel").textContent = s.kmh ? komma(s.kmh) : s.watt != null ? s.watt + " W" : s.weerstand != null ? "R" + s.weerstand : "–";
-  $("stapHell").textContent = s.helling != null ? komma(s.helling, 0) : s.kmh ? "0" : "–";
+  const cr = modus() === "cross";
+  $("lDoel1").textContent = cr ? "weerstand" : "doel"; $("uDoel1").textContent = cr ? "" : " km/u";
+  $("lDoel2").textContent = cr ? "vermogen" : "helling"; $("uDoel2").textContent = cr ? " W" : "%";
+  if (cr) {
+    $("stapDoel").textContent = s.weerstand != null ? s.weerstand : "–";
+    $("stapHell").textContent = s.watt != null ? s.watt : "–";
+  } else {
+    $("stapDoel").textContent = s.kmh ? komma(s.kmh) : "–";
+    $("stapHell").textContent = s.helling != null ? komma(s.helling, 0) : s.kmh ? "0" : "–";
+  }
   const a = $("advies");
-  if (s.kmh && band.snelheid != null && tr.loopt) {
+  if (cr && s.watt != null && cross.vermogen != null && tr.loopt) {
+    const v = s.watt - cross.vermogen;
+    a.classList.remove("verborgen");
+    if (Math.abs(v) <= 10) { a.className = "advies goed"; a.textContent = "✓ Op vermogen"; }
+    else { a.className = "advies let"; a.textContent = (v > 0 ? "▲ Harder " : "▼ Rustiger ") + Math.abs(Math.round(v)) + " W"; }
+  } else if (!cr && s.kmh && band.snelheid != null && tr.loopt) {
     const v = s.kmh - band.snelheid;
     a.classList.remove("verborgen");
     if (Math.abs(v) <= 0.15) { a.className = "advies goed"; a.textContent = "✓ Op tempo"; }
@@ -1261,7 +1303,10 @@ function tekenProfiel() {
   const el = (n, at, txt) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; svg.append(e); return e; };
   const css = getComputedStyle(document.documentElement), kl = (v) => css.getPropertyValue(v).trim();
   const tot = st.reduce((x, y) => x + stapDuur(y), 0) || Math.max(60, tr.totaal);
-  const ks = st.map((s) => s.kmh).filter(Boolean);
+  const cr = modus() === "cross";
+  const wd = (s) => cr ? (s.weerstand ?? (s.watt != null ? s.watt / 10 : null)) : s.kmh;
+  const lbl = (s) => cr ? (s.weerstand != null ? "R" + s.weerstand : s.watt != null ? s.watt + "W" : "") : komma(s.kmh);
+  const ks = st.map(wd).filter((v) => v != null && v !== 0);
   const vMax = ks.length ? Math.max(...ks) + 0.5 : 10, vMin = ks.length ? Math.max(0, Math.min(...ks) - 1.5) : 0;
   const boven = 18, onder = H - 4, y = (v) => onder - ((v - vMin) / (vMax - vMin || 1)) * (onder - boven);
   const posX = (t) => (t / tot) * W;
@@ -1271,11 +1316,11 @@ function tekenProfiel() {
   let t = 0;
   st.forEach((s, i) => {
     const d = stapDuur(s), x = posX(t), w = Math.max(1, posX(t + d) - x - 1);
-    const top = s.kmh ? y(s.kmh) : onder - 20;
+    const top = wd(s) ? y(wd(s)) : onder - 20;
     const kleur = i < tr.i ? kl("--goed") : i === tr.i ? kl("--accent") : kl("--zacht");
     el("rect", { x, y: top, width: w, height: onder - top, rx: 3, fill: kleur, "fill-opacity": i === tr.i ? 0.9 : i < tr.i ? 0.55 : 0.28 });
     if (s.helling) el("rect", { x, y: top - 4, width: w, height: 3, fill: kl("--let") });
-    if (s.kmh && w > 34) el("text", { x: x + w / 2, y: top - 6, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: kl("--zacht") }, komma(s.kmh));
+    if (wd(s) && w > 34) el("text", { x: x + w / 2, y: top - 6, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: kl("--zacht") }, lbl(s));
     t += d;
   });
   if (r.length > 1) {
@@ -1325,17 +1370,27 @@ function toonLive() {
 // Schermvullend display (de band heeft zelf geen scherm)
 function schermModus(aan) {
   document.body.classList.toggle("scherm", aan);
-  $("schermUit").classList.toggle("verborgen", !aan);
   try {
     if (aan && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
     if (!aan && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   } catch (e) {}
   if (aan) vraagWakker();
+  knoppen();
   setTimeout(tekenProfiel, 50);
 }
-$("knopScherm").onclick = () => { wissel("tabTraining"); schermModus(true); };
-let schermHandUit = false;   // na ✕ tijdens deze training niet opnieuw openen
-$("schermUit").onclick = () => { schermHandUit = true; schermModus(false); };
+let bedienOpen = false;
+$("knopTerug").onclick = () => wissel("tabProgramma");
+$("knopBedien").onclick = () => { bedienOpen = !bedienOpen; knoppen(); setTimeout(tekenProfiel, 50); };
+$("icoBand").onclick = () => { if (!band.verbonden) band.verbind(); };
+$("icoCross").onclick = () => { if (!cross.verbonden) cross.verbind(); };
+$("icoHr").onclick = () => { if (hr.waarde == null || Date.now() - hr.tijd > 5000) hr.verbind(); };
+function zetIco(id, st) { const e = $(id); if (e) e.className = "ico " + st; }
+// Loopband- of crosstrainerscherm
+function modus() {
+  if (tr.workout && isCross(tr.workout)) return "cross";
+  if (tr.workout && isBand(tr.workout)) return "band";
+  return cross.verbonden && !band.verbonden ? "cross" : "band";
+}
 
 // Scherm aan houden tijdens het lopen
 let wakker = null;
@@ -1460,7 +1515,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.18 (28-11 20:41)";
+const VERSIE = "1.19 (28-11 20:49)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
