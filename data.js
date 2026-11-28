@@ -757,5 +757,28 @@ window.WORKOUTS = [
     ]
    }
   ]
+ },
+ {
+  "bestand": "261129_zondag_loopband-duurloop-85min.json",
+  "datum": "2026-11-29",
+  "naam": "261129 Zondag loopband duurloop 85min",
+  "sport": "hardlopen",
+  "toelichting": "",
+  "stappen": [
+   {
+    "naam": "Inlopen 6,7 km/u, helling 0%",
+    "intensiteit": "warming-up",
+    "duur": "5min"
+   },
+   {
+    "naam": "Duurloop 7,4 km/u, helling 1%",
+    "duur": "75min"
+   },
+   {
+    "naam": "Uitlopen 6,7 km/u, helling 0%",
+    "intensiteit": "cooling-down",
+    "duur": "5min"
+   }
+  ]
  }
 ];
