@@ -186,6 +186,8 @@ select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px s
   </div>
 
   <div class="kaart">
+    <div class="zacht">Laatste telemetrie van de band:</div>
+    <pre id="telemetrie">nog niets ontvangen</pre>
     <div class="rij" style="justify-content:space-between"><b>Bluetooth-log</b><button id="logKopie">Kopieer</button></div>
     <pre id="log"></pre>
   </div>
@@ -432,12 +434,18 @@ const band = {
     this.initKlaar = true;
     zetBand("ok", "Loopband verbonden");
     clearInterval(this.poll);
-    this.poll = setInterval(() => { if (this.verbonden) this.stuur(frame(0xa2)); }, 400);
+    // Niet opstapelen: pas een nieuwe poll als de vorige verstuurd is.
+    let wachtend = false;
+    this.poll = setInterval(() => {
+      if (!this.verbonden || wachtend) return;
+      wachtend = true;
+      this.stuur(frame(0xa2)).finally(() => (wachtend = false));
+    }, 400);
   },
   stuur(b) {
     this.rij = this.rij.then(async () => {
       if (!this.tx) return;
-      log("TX " + hex(b));
+      if (b[1] !== 0xa2) log("TX " + hex(b));   // polls niet loggen, die overspoelen het log
       try {
         if (this.tx.writeValueWithResponse) await this.tx.writeValueWithResponse(b);
         else await this.tx.writeValue(b);
@@ -445,13 +453,23 @@ const band = {
     });
     return this.rij;
   },
+  laatsteRx: "", herhaald: 0, telemetrie: "",
   ontvang(w) {
+    // Alles loggen; identieke herhalingen samenvatten.
+    const h = hex(w);
+    if (h === this.laatsteRx) { this.herhaald++; }
+    else {
+      if (this.herhaald) log("   (vorige " + this.herhaald + "x herhaald)");
+      this.herhaald = 0; this.laatsteRx = h; log("RX " + h);
+    }
     if (w[0] === 0xf0) this.buf = [];
     this.buf.push(...w);
     if (this.buf.length > 40) { this.buf = []; return; }
-    if (this.buf[1] !== 0xb2) { if (this.buf.length >= 5 && this.buf[1] !== 0xb2) { log("RX " + hex(this.buf)); this.buf = []; } return; }
-    if (this.buf.length < 19) return;
+    if (this.buf[1] !== 0xb2) return;
+    if (this.buf.length < 17) return;   // telemetrie is 18 of 19 bytes, soms in stukken
     const b = this.buf; this.buf = [];
+    this.telemetrie = hex(b);
+    $("telemetrie").textContent = this.telemetrie;
     const m = (x) => Math.max(0, x - 1);
     this.tijd = m(b[4]) + m(b[5]) * 60;
     this.afstand = (m(b[6]) * 100 + m(b[7])) / 100;
