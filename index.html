@@ -588,7 +588,11 @@ const hr = {
     if (!navigator.bluetooth) return;
     zetHr("bezig", "Hartslag zoeken…");
     try {
-      this.dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
+      // Garmin zet de hartslagdienst niet altijd in de advertentie; daarom ook op naam zoeken.
+      this.dev = await navigator.bluetooth.requestDevice({
+        filters: [{ services: ["heart_rate"] }, { namePrefix: "Venu" }, { namePrefix: "Forerunner" }, { namePrefix: "HRM" }],
+        optionalServices: ["heart_rate"]
+      });
       this.dev.addEventListener("gattserverdisconnected", () => { zetHr("", "Hartslag verbroken"); this.waarde = null; });
       const s = await this.dev.gatt.connect();
       const c = await (await s.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
@@ -600,7 +604,11 @@ const hr = {
       });
       await c.startNotifications();
       zetHr("ok", "Hartslag: " + (this.dev.name || "verbonden"));
-    } catch (e) { log("HR fout: " + e.message); zetHr("", "Hartslag niet verbonden"); }
+    } catch (e) {
+      log("HR fout: " + e.name + " " + e.message);
+      const geenDienst = /service|NotFound/i.test(e.message) && this.dev;
+      zetHr("", geenDienst ? "Horloge gevonden, maar zendt geen hartslag uit" : "Hartslag: " + e.message);
+    }
   }
 };
 function zetHr(st, t) { $("stipHr").className = "stip " + st; $("txtHr").textContent = t; }
