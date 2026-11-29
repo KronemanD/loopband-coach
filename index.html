@@ -192,7 +192,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.25 (29-11 10:07)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.26 (29-11 11:48)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -886,9 +886,31 @@ const band = {
   },
   verbroken() {
     log("BAND verbroken");
-    this.verbonden = false; this.initKlaar = false; this.tx = null;
+    this.verbonden = false; this.initKlaar = false; this.tx = null; this.status = null; this.motor = false;
     clearInterval(this.poll);
     zetBand("", "Loopband verbroken");
+    if (this.bewustLos) return;
+    // Onverwacht weg: een paar keer zelf opnieuw verbinden (zonder keuzevenster).
+    let n = 0;
+    const p = () => {
+      if (!this.dev || this.verbonden || ++n > 10) return;
+      this.koppel().catch(() => setTimeout(p, 3000));
+    };
+    setTimeout(p, 2000);
+  },
+  // Verbinding verbreken en opnieuw opbouwen. 28-11 gaf een verse verbinding status 02 02 02;
+  // alleen opnieuw begroeten (zonder nieuwe verbinding) hielp 29-11 niet.
+  async herverbind() {
+    if (!this.dev) return false;
+    log("BAND verbinding opnieuw opbouwen");
+    this.bewustLos = true;
+    try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) {}
+    this.verbonden = false; this.initKlaar = false; this.tx = null; this.status = null;
+    clearInterval(this.poll);
+    await wacht(1500);
+    this.bewustLos = false;
+    try { await this.koppel(); } catch (e) { log("BAND herverbinden mislukt: " + e.message); zetBand("", "Loopband niet verbonden"); return false; }
+    return true;
   }
 };
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1002,17 +1024,9 @@ const hr = {
         ? { acceptAllDevices: true, optionalServices: ["heart_rate"] }
         : { filters: [{ services: ["heart_rate"] }, { namePrefix: "Venu" }, { namePrefix: "Forerunner" }, { namePrefix: "HRM" }], optionalServices: ["heart_rate"] });
       log("HR gekozen: " + (this.dev.name || "(geen naam)"));
-      this.dev.addEventListener("gattserverdisconnected", () => { zetHr("", "Hartslag verbroken"); this.waarde = null; });
-      const s = await this.dev.gatt.connect();
-      const c = await (await s.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
-      c.addEventListener("characteristicvaluechanged", (ev) => {
-        const d = ev.target.value;
-        this.waarde = (d.getUint8(0) & 1) ? d.getUint16(1, true) : d.getUint8(1);
-        this.tijd = Date.now();
-        toonLive();
-      });
-      await c.startNotifications();
-      zetHr("ok", "Hartslag: " + (this.dev.name || "verbonden"));
+      this.dev.addEventListener("gattserverdisconnected", () => this.verbroken());
+      await this.koppel();
+      this.breed = false; $("knopHr").textContent = "Verbind";
     } catch (e) {
       const tekst = (e && (e.message || e.name)) || String(e);
       log("HR fout: " + (e && e.name) + " / " + tekst);
@@ -1027,8 +1041,52 @@ const hr = {
       $("knopHr").textContent = this.breed ? "Breed" : "Verbind";
       this.dev = null;
     }
+  },
+  async koppel() {
+    const s = await this.dev.gatt.connect();
+    const c = await (await s.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+    c.addEventListener("characteristicvaluechanged", (ev) => {
+      const d = ev.target.value;
+      this.waarde = (d.getUint8(0) & 1) ? d.getUint16(1, true) : d.getUint8(1);
+      this.tijd = Date.now();
+      toonLive();
+    });
+    await c.startNotifications();
+    this.pogingen = 0;
+    log("HR verbonden: " + (this.dev.name || "?"));
+    zetHr("ok", "Hartslag: " + (this.dev.name || "verbonden"));
+  },
+  // Het horloge stopt het uitzenden even als je een activiteit start (en zendt daarna
+  // door als "Hartslag uitzenden" in de activiteit aan staat). Dan zelf opnieuw verbinden,
+  // zonder keuzevenster: het apparaat is al toegestaan.
+  verbroken() {
+    this.waarde = null;
+    log("HR verbroken, opnieuw verbinden…");
+    zetHr("bezig", "Hartslag weg, opnieuw verbinden…");
+    clearTimeout(this.herTimer);
+    this.pogingen = 0;
+    this.probeerOpnieuw();
+  },
+  probeerOpnieuw() {
+    if (!this.dev || this.dev.gatt.connected) return;
+    this.pogingen = (this.pogingen || 0) + 1;
+    if (this.pogingen > 200) { zetHr("", "Hartslag verbroken. Tik op het hartje"); return; }   // ca. 10 min
+    this.koppel().catch((e) => {
+      if (this.pogingen % 10 === 1) log("HR opnieuw verbinden mislukt (" + this.pogingen + "): " + (e.message || e));
+      this.herTimer = setTimeout(() => this.probeerOpnieuw(), 3000);
+    });
+  },
+  // Tik op het hartje: bekend apparaat direct opnieuw, anders het keuzevenster.
+  herstel() {
+    if (this.dev && !this.dev.gatt.connected) { this.pogingen = 0; zetHr("bezig", "Opnieuw verbinden…"); this.probeerOpnieuw(); }
+    else this.verbind();
   }
 };
+// Verbonden maar al 10 s geen slag: oranje tonen (horloge zendt niet meer uit).
+setInterval(() => {
+  if (hr.dev && hr.dev.gatt.connected && hr.tijd && Date.now() - hr.tijd > 10000) zetHr("bezig", "Verbonden, maar geen hartslag");
+  else if (hr.dev && hr.dev.gatt.connected && hr.tijd && Date.now() - hr.tijd <= 10000 && $("stipHr").className !== "stip ok") zetHr("ok", "Hartslag: " + (hr.dev.name || "verbonden"));
+}, 2000);
 function zetHr(st, t) { zetIco("icoHr", st); $("stipHr").className = "stip " + st; $("txtHr").textContent = t; }
 
 // ======================================================================
@@ -1176,8 +1234,17 @@ async function laadProgramma(p, autoStart) {
     if (band.status !== "02 02 02") {
       melding("Console terugzetten…");
       await band.begroet();
-      const ok = await band.wachtOpStatus("02 02 02", 4000);
+      let ok = await band.wachtOpStatus("02 02 02", 4000);
       log("Na begroeting status " + band.status + (ok ? " (goed)" : " (niet 02 02 02)"));
+      if (!ok) {
+        melding("Verbinding opnieuw opbouwen…");
+        if (await band.herverbind()) ok = await band.wachtOpStatus("02 02 02", 5000);
+        log("Na herverbinden status " + band.status + (ok ? " (goed)" : " (niet 02 02 02)"));
+      }
+      if (!ok && poging === 1) {
+        // Vanuit een andere status komt "klaar" nooit (logs 28/29-11): niet eens proberen.
+        break;
+      }
     }
     melding(poging === 1 ? "Programma versturen…" : "Opnieuw versturen…");
     const upload = band.uploadProgramma(programmaFrames(p));
@@ -1196,7 +1263,7 @@ async function laadProgramma(p, autoStart) {
     klaar = band.klaar || await new Promise((r) => { band.opKlaar = () => r(true); setTimeout(() => { if (band.opKlaar) { band.opKlaar = null; r(false); } }, 6000); });
     if (!klaar) log("Geen 'klaar' na upload (status " + band.status + "), poging " + poging);
   }
-  if (!klaar) { band.programma = null; melding("Console niet klaar. Band uit en aan, Verbind en opnieuw Laden."); knoppen(); return; }
+  if (!klaar) { band.programma = null; melding("Console zit vast (" + (band.status || "?") + "). Band uit en aan, Verbind, Laden. Of tik Start en loop handmatig."); knoppen(); return; }
   if (autoStart) { await start(); }
   else melding("Programma klaar. Druk op Start (of op START op de console).");
 }
@@ -1455,7 +1522,7 @@ $("knopTerug").onclick = () => wissel("tabProgramma");
 $("knopBedien").onclick = () => { bedienOpen = !bedienOpen; knoppen(); setTimeout(tekenProfiel, 50); };
 $("icoBand").onclick = () => { if (!band.verbonden) band.verbind(); };
 $("icoCross").onclick = () => { if (!cross.verbonden) cross.verbind(); };
-$("icoHr").onclick = () => { if (hr.waarde == null || Date.now() - hr.tijd > 5000) hr.verbind(); };
+$("icoHr").onclick = () => { if (hr.waarde == null || Date.now() - hr.tijd > 5000) hr.herstel(); };
 function zetIco(id, st) { const e = $(id); if (e) e.className = "ico " + st; }
 // Loopband- of crosstrainerscherm
 function modus() {
@@ -1586,7 +1653,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.25 (29-11 10:07)";
+const VERSIE = "1.26 (29-11 11:48)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
