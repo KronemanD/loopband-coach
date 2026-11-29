@@ -192,7 +192,7 @@ body.scherm .klein { font-size: min(1.6vh, 12px); }
 
 <div class="rij" id="versieRij" style="justify-content:space-between;margin:2px 2px 8px">
   <b>Loopband Coach</b>
-  <span class="zacht" id="versie" style="font-size:13px">versie 1.23 (28-11 21:06)</span>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.24 (29-11 09:58)</span>
 </div>
 
 <!-- ================= VERBINDING (altijd bovenaan) ================= -->
@@ -851,6 +851,23 @@ const band = {
       this.uploaden = false;
     }
   },
+  // Begroeting opnieuw sturen. Logs 28-11: alleen vanuit status 02 02 02 (vers begroet) meldt de
+  // console na een upload "klaar" (03 02 02). Na een stop (A5 04) of een afgelopen programma staat hij
+  // op 02 04 02 en blijft hij na de upload op 03 04 02 hangen; dan doet ook START op de console niets.
+  async begroet() {
+    log("Begroeting opnieuw (console terugzetten)");
+    const kort = opslag.lees("initKort", true);
+    for (const f of (kort ? INIT_KORT : INIT)) { await this.stuur(f); await wacht(400); }
+  },
+  wachtOpStatus(s, ms) {
+    return new Promise((r) => {
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if (this.status === s) { clearInterval(iv); r(true); }
+        else if (Date.now() - t0 > ms) { clearInterval(iv); r(false); }
+      }, 200);
+    });
+  },
   start() { log("BAND start"); this.laatsteStart = Date.now(); return this.stuur(frame(0xa5, [0x02])); },
   stop() { log("BAND stop"); return this.stuur(frame(0xa5, [0x04])); },
   zetHelling(p) {
@@ -1082,6 +1099,12 @@ async function start() {
       await wacht(3000);
       if (tr.wachtOpMotor) band.start();
     } else {
+      if (tr.workout && !band.programma) {
+        tr.wachtOpMotor = false;
+        melding("Tik eerst op Laden. Daarna Start.");
+        knoppen();
+        return;
+      }
       melding("Druk nu op START op de console. De training begint zodra de band loopt.");
       spreek("Druk op start op de loopband");
     }
@@ -1146,29 +1169,40 @@ function pauze() {
 
 async function laadProgramma(p, autoStart) {
   if (p.fout) { melding(p.fout); return; }
-  melding("Programma versturen…");
-  const upload = band.uploadProgramma(programmaFrames(p));
-  knoppen();
-  try {
-    await upload;
-  } catch (e) {
-    melding("Upload mislukt: " + e.message + ". Zie het log.");
-    controle.actief = null;
+  let klaar = false;
+  for (let poging = 1; poging <= 2 && !klaar; poging++) {
+    if (band.status !== "02 02 02") {
+      melding("Console terugzetten…");
+      await band.begroet();
+      const ok = await band.wachtOpStatus("02 02 02", 4000);
+      log("Na begroeting status " + band.status + (ok ? " (goed)" : " (niet 02 02 02)"));
+    }
+    melding(poging === 1 ? "Programma versturen…" : "Opnieuw versturen…");
+    const upload = band.uploadProgramma(programmaFrames(p));
     knoppen();
-    return;
+    try {
+      await upload;
+    } catch (e) {
+      melding("Upload mislukt: " + e.message + ". Zie het log.");
+      controle.actief = null;
+      knoppen();
+      return;
+    }
+    knoppen();
+    band.programma = p;
+    melding("Programma geladen (" + p.minuten + " min). Wachten op de console…");
+    klaar = band.klaar || await new Promise((r) => { band.opKlaar = () => r(true); setTimeout(() => { if (band.opKlaar) { band.opKlaar = null; r(false); } }, 6000); });
+    if (!klaar) log("Geen 'klaar' na upload (status " + band.status + "), poging " + poging);
   }
-  knoppen();
-  band.programma = p;
-  melding("Programma geladen (" + p.minuten + " min" + (p.opmerking ? "; " + p.opmerking : "") + "). Wachten tot de console klaar is…");
-  const klaar = band.klaar || await new Promise((r) => { band.opKlaar = () => r(true); setTimeout(() => { if (band.opKlaar) { band.opKlaar = null; r(false); } }, 25000); });
-  if (!klaar) { melding("Console meldt geen 'klaar'. Druk op START op de console om het programma te starten."); return; }
+  if (!klaar) { band.programma = null; melding("Console niet klaar. Band uit en aan, Verbind en opnieuw Laden."); knoppen(); return; }
   if (autoStart) { await start(); }
   else melding("Programma klaar. Druk op Start (of op START op de console).");
 }
 function stopTraining() {
   tr.loopt = false; tr.gestart = false;
   clearInterval(tr.timer);
-  if (band.initKlaar) band.stop();
+  tr.wachtOpMotor = false;
+  if (band.initKlaar && band.motor) band.stop();
   if (cross.bestuurd) cross.stop();
   bewaarSessie();
   spreek("Training gestopt");
@@ -1550,7 +1584,7 @@ $("logKopie").onclick = async () => {
 //  Start
 // ======================================================================
 if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
-const VERSIE = "1.23 (28-11 21:06)";
+const VERSIE = "1.24 (29-11 09:58)";
 if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
 log("App versie " + VERSIE);
 toonLijst(); toonFormaat(); toonLive();
