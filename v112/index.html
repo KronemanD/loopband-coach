@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Loopband Coach</title>
+<style>
+:root {
+  --bg: #f4f5f7; --kaart: #ffffff; --tekst: #15181d; --zacht: #5d6673; --lijn: #dfe3e8;
+  --accent: #1d6fd8; --goed: #1a9c55; --let: #d9822b; --fout: #d23c3c; --knop: #e9edf2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1114; --kaart: #1a1d22; --tekst: #eef1f5; --zacht: #9aa3ae; --lijn: #2b3038;
+    --accent: #4b93f0; --goed: #34c072; --let: #f0a04b; --fout: #f06262; --knop: #262a31;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1114; --kaart: #1a1d22; --tekst: #eef1f5; --zacht: #9aa3ae; --lijn: #2b3038;
+  --accent: #4b93f0; --goed: #34c072; --let: #f0a04b; --fout: #f06262; --knop: #262a31;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--tekst);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body { padding: env(safe-area-inset-top) 0 calc(70px + env(safe-area-inset-bottom)); }
+main { max-width: 560px; margin: 0 auto; padding: 12px 16px; }
+h1 { font-size: 22px; margin: 8px 0 12px; }
+h2 { font-size: 17px; margin: 18px 0 8px; }
+.kaart { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.zacht { color: var(--zacht); font-size: 14px; }
+button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--knop); color: var(--tekst); cursor: pointer; }
+button.hoofd { background: var(--accent); color: #fff; font-weight: 600; }
+button.stop { background: var(--fout); color: #fff; font-weight: 600; }
+button:disabled { opacity: .45; }
+.rij { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rij > button { flex: 1 1 0; min-width: 0; }
+.status { display: flex; align-items: center; gap: 8px; }
+.stip { width: 12px; height: 12px; border-radius: 50%; background: var(--fout); flex: none; }
+.stip.bezig { background: var(--let); } .stip.ok { background: var(--goed); }
+nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--kaart);
+  border-top: 1px solid var(--lijn); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+nav button { flex: 1; background: none; border-radius: 0; padding: 14px 4px; color: var(--zacht); font-size: 15px; }
+nav button.actief { color: var(--accent); font-weight: 600; }
+.workout { display: block; width: 100%; text-align: left; margin-bottom: 8px; background: var(--kaart); border: 1px solid var(--lijn); }
+.workout.vandaag { border: 2px solid var(--accent); }
+.label { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--knop); color: var(--zacht); margin-left: 6px; }
+.stap { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--lijn); font-size: 15px; }
+.stap:last-child { border-bottom: 0; }
+.stap.nu { color: var(--accent); font-weight: 600; }
+.stap.klaar { color: var(--zacht); text-decoration: line-through; }
+.groot { font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.middel { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.raster { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tegel { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 14px; padding: 12px; }
+.tegel .zacht { font-size: 13px; }
+.advies { font-size: 20px; font-weight: 700; padding: 10px 12px; border-radius: 12px; text-align: center; margin-top: 10px; }
+.advies.goed { background: color-mix(in srgb, var(--goed) 18%, transparent); color: var(--goed); }
+.advies.let { background: color-mix(in srgb, var(--let) 20%, transparent); color: var(--let); }
+.balk { height: 8px; background: var(--knop); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+.balk > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 320px; overflow: auto; background: var(--knop); padding: 8px; border-radius: 8px; }
+select, input { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--lijn); background: var(--kaart); color: var(--tekst); max-width: 100%; }
+.verborgen { display: none !important; }
+.waarschuwing { border-left: 4px solid var(--let); }
+</style>
+</head>
+<body>
+<main>
+
+<div class="rij" style="justify-content:space-between;margin:2px 2px 8px">
+  <b>Loopband Coach</b>
+  <span class="zacht" id="versie" style="font-size:13px">versie 1.12 (28-11 17:47)</span>
+</div>
+
+<!-- ================= VERBINDING (altijd bovenaan) ================= -->
+<div class="kaart">
+  <div class="rij" style="justify-content:space-between">
+    <div class="status"><span class="stip" id="stipBand"></span><span id="txtBand">Loopband niet verbonden</span></div>
+    <button id="knopBand">Verbind</button>
+  </div>
+  <div class="rij" style="justify-content:space-between;margin-top:8px">
+    <div class="status"><span class="stip" id="stipCross"></span><span id="txtCross">Crosstrainer niet verbonden</span></div>
+    <button id="knopCross">Verbind</button>
+  </div>
+  <div class="rij" style="justify-content:space-between;margin-top:8px">
+    <div class="status"><span class="stip" id="stipHr"></span><span id="txtHr">Hartslag niet verbonden</span></div>
+    <button id="knopHr">Verbind</button>
+  </div>
+  <div id="geenBle" class="zacht verborgen" style="margin-top:8px">Deze browser kan geen Bluetooth. Open deze pagina in <b>Bluefy</b>.</div>
+</div>
+
+<!-- ================= PROGRAMMA ================= -->
+<section id="tabProgramma">
+  <h1>Programma</h1>
+  <div id="lijst"></div>
+</section>
+
+<!-- ================= DETAIL ================= -->
+<section id="tabDetail" class="verborgen">
+  <button id="terug">‹ Terug</button>
+  <h1 id="detNaam"></h1>
+  <p class="zacht" id="detInfo"></p>
+  <button class="hoofd" id="detStart" style="width:100%">Kies deze training</button>
+  <h2>Stappen</h2>
+  <div class="kaart" id="detStappen"></div>
+  <details class="kaart"><summary>Toelichting</summary><p class="zacht" id="detToel"></p></details>
+</section>
+
+<!-- ================= TRAINING / LIVE ================= -->
+<section id="tabTraining" class="verborgen">
+  <div id="geenTraining" class="kaart">
+    <b>Geen training gekozen.</b>
+    <p class="zacht">Kies er een bij Programma, of loop vrij en bekijk alleen je live gegevens hieronder.</p>
+  </div>
+
+  <div id="stapKaart" class="kaart verborgen">
+    <div class="zacht" id="stapTeller"></div>
+    <div style="font-size:20px;font-weight:700;margin:4px 0" id="stapNaam"></div>
+    <div class="rij" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="zacht">nog</div><div class="groot" id="stapRest">0:00</div></div>
+      <div style="text-align:right"><div class="zacht">doel</div><div class="middel" id="stapDoel">-</div></div>
+    </div>
+    <div class="advies verborgen" id="advies"></div>
+    <div class="balk"><div id="voortgang"></div></div>
+    <div class="zacht" style="margin-top:6px" id="volgendeStap"></div>
+  </div>
+
+  <div class="raster">
+    <div class="tegel"><div class="zacht">Hartslag</div><div class="middel" id="vHr">-</div></div>
+    <div class="tegel"><div class="zacht" id="lSnel">Band km/u</div><div class="middel" id="vSnel">-</div></div>
+    <div class="tegel"><div class="zacht" id="lTempo">Tempo /km</div><div class="middel" id="vTempo">-</div></div>
+    <div class="tegel"><div class="zacht" id="lAfst">Afstand km</div><div class="middel" id="vAfst">-</div></div>
+    <div class="tegel"><div class="zacht" id="lHell">Helling %</div><div class="middel" id="vHell">-</div></div>
+    <div class="tegel"><div class="zacht">Totale tijd</div><div class="middel" id="vTijd">0:00</div></div>
+  </div>
+
+  <div class="kaart" style="margin-top:12px">
+    <div class="rij">
+      <button class="hoofd" id="knopStart">Start</button>
+      <button id="knopPauze" disabled>Pauze</button>
+      <button class="stop" id="knopStop" disabled>Stop</button>
+    </div>
+    <button id="knopProgramma" style="width:100%;margin-top:8px" disabled>Training als programma naar de band</button>
+    <p class="zacht" id="progStatus"></p>
+    <div class="rij" style="margin-top:8px">
+      <button id="knopVorige" disabled>‹ Stap</button>
+      <button id="knopVolgende" disabled>Stap ›</button>
+    </div>
+    <div id="handBand">
+      <h2>Band met de hand</h2>
+      <div class="rij">
+        <button id="snelMin">− 0,5</button>
+        <button id="snelPlus">+ 0,5</button>
+        <button id="hellMin">Helling −</button>
+        <button id="hellPlus">Helling +</button>
+      </div>
+    </div>
+    <div id="handCross" class="verborgen">
+      <h2>Crosstrainer met de hand</h2>
+      <div class="rij">
+        <button id="weerMin">Weerstand −</button>
+        <button id="weerPlus">Weerstand +</button>
+      </div>
+    </div>
+    <p class="zacht" id="sturingUitleg"></p>
+  </div>
+</section>
+
+<!-- ================= INSTELLINGEN / TEST ================= -->
+<section id="tabMeer" class="verborgen">
+  <h1>Instellingen</h1>
+  <div class="kaart">
+    <label class="rij"><input type="checkbox" id="optSpraak" checked> Gesproken aanwijzingen</label>
+    <label class="rij" style="margin-top:8px"><input type="checkbox" id="optHelling" checked> Helling automatisch instellen</label>
+    <label class="rij" style="margin-top:8px"><input type="checkbox" id="optInitKort" checked> Korte begroeting (zoals de iConsole-app); uit = volledige QZ-begroeting</label>
+    <p class="zacht">Wijzigen werkt bij de volgende keer verbinden. Kijk dan of het display van de band aan blijft.</p>
+  </div>
+
+  <div class="kaart waarschuwing">
+    <b>Testprogramma voor de loopband</b>
+    <p class="zacht">Laadt een programma van 2 minuten: 1 minuut 2,0 km/u, daarna 1 minuut 3,0 km/u.
+      De band start vanzelf na het laden, wisselt na 1 minuut van snelheid en stopt na 2 minuten.
+      Sta <b>naast</b> de band met de veiligheidssleutel erin. Stoppen doe je met de STOP-knop.</p>
+    <button class="hoofd" id="knopTestProg" style="width:100%">Laad testprogramma en start</button>
+    <h2>Uitgebreide test (4 minuten)</h2>
+    <p class="zacht">20 blokken van 12 seconden: snelheid wisselt tussen 2,0 en 4,0 km/u, helling tussen 0 en 3%.
+      De app controleert per blok of de band de juiste snelheid en helling haalt en geeft aan het eind een rapport.</p>
+    <button class="hoofd" id="knopTestLang" style="width:100%">Start uitgebreide test</button>
+    <p class="zacht" id="testProgUitslag"></p>
+  </div>
+
+  <div class="kaart waarschuwing verborgen">
+    <b>Snelheid sturen: test</b>
+    <p class="zacht">Het commando voor snelheid van deze console is nog onbekend. Hier test je kandidaten.
+      Sta <b>naast</b> de band, veiligheidssleutel erin. Druk bij Training op Start: de band loopt dan op 1,0 km/u. Probeer daarna hier de kandidaten één voor één met 2 km/u.
+      De app stuurt alleen snelheden tot 6 km/u en meet of de band reageert.</p>
+    <div class="rij">
+      <select id="testFormaat"></select>
+      <input id="testSnel" type="number" min="1" max="6" step="0.5" value="2" style="width:90px"> km/u
+    </div>
+    <button class="hoofd" id="testAlles" style="width:100%;margin-top:8px">Test alles automatisch</button>
+    <div class="rij" style="margin-top:8px">
+      <button id="testStuur">Stuur</button>
+      <button id="testWerkt">Deze werkt</button>
+    </div>
+    <p class="zacht" id="testUitslag"></p>
+    <p class="zacht">Werkend formaat: <b id="werkendFormaat">nog geen</b> <button id="testWis" style="padding:4px 10px">wis</button></p>
+  </div>
+
+  <div class="kaart">
+    <div class="zacht">Laatste telemetrie van de band:</div>
+    <pre id="telemetrie">nog niets ontvangen</pre>
+    <div class="rij" style="justify-content:space-between"><b>Bluetooth-log</b><button id="logKopie">Kopieer</button></div>
+    <pre id="log"></pre>
+  </div>
+  <p class="zacht">Protocol: i-Running / iConsole+, overgenomen uit qdomyos-zwift. Start, stop, helling en telemetrie bekend; snelheid niet.</p>
+</section>
+
+</main>
+
+<nav>
+  <button data-tab="tabProgramma" class="actief">Programma</button>
+  <button data-tab="tabTraining">Training</button>
+  <button data-tab="tabMeer">Instellingen</button>
+</nav>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+// ======================================================================
+//  Hulpjes
+// ======================================================================
+const $ = (id) => document.getElementById(id);
+const opslag = {
+  lees(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  schrijf(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const komma = (x, d = 1) => x.toFixed(d).replace(".", ",");
+function mmss(s) {
+  s = Math.max(0, Math.round(s));
+  const u = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (u ? u + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0");
+}
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+const logRegels = [];
+function log(t) {
+  const regel = new Date().toLocaleTimeString("nl-NL") + " " + t;
+  logRegels.push(regel);
+  if (logRegels.length > 5000) logRegels.shift();
+  $("log").textContent = logRegels.slice(-150).join("\n");
+}
+
+// ======================================================================
+//  Workouts uitpakken
+// ======================================================================
+function duurSec(d) {
+  if (d == null) return null;
+  if (typeof d === "number") return d;
+  d = String(d).trim().toLowerCase();
+  if (d === "lap") return null;
+  let m = d.match(/^(\d+):(\d{2})$/);
+  if (m) return +m[1] * 60 + +m[2];
+  let s = 0, gevonden = false;
+  for (const [, n, e] of d.matchAll(/(\d+(?:[.,]\d+)?)\s*(u|uur|h|min|m(?!e)|s|sec)/g)) {
+    const v = parseFloat(n.replace(",", "."));
+    gevonden = true;
+    if (e === "u" || e === "uur" || e === "h") s += v * 3600;
+    else if (e.startsWith("m")) s += v * 60;
+    else s += v;
+  }
+  return gevonden ? s : null;
+}
+function afstandM(a) {
+  if (a == null) return null;
+  const m = String(a).toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(km|m)/);
+  if (!m) return null;
+  const v = parseFloat(m[1].replace(",", "."));
+  return m[2] === "km" ? v * 1000 : v;
+}
+function tempoSec(t) { const m = String(t).match(/(\d+):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+function snelheidVanStap(st) {
+  if (Array.isArray(st.snelheid)) return Math.round(((+st.snelheid[0] + +st.snelheid[1]) / 2) * 10) / 10;
+  if (typeof st.snelheid === "number") return st.snelheid;
+  if (st.tempo) {
+    const t = (Array.isArray(st.tempo) ? st.tempo : [st.tempo]).map(tempoSec).filter(Boolean);
+    if (t.length) { const kmh = t.map((s) => 3600 / s); return Math.round((kmh.reduce((a, b) => a + b) / kmh.length) * 10) / 10; }
+  }
+  const m = String(st.naam || "").match(/(\d+(?:[.,]\d)?)\s*km\/u/i);
+  return m ? parseFloat(m[1].replace(",", ".")) : null;
+}
+function weerstandVanStap(st) {
+  if (typeof st.weerstand === "number") return st.weerstand;
+  const m = String(st.naam || "").match(/(?:weerstand|niveau)\s*(\d+)/i);
+  return m ? +m[1] : null;
+}
+function vermogenVanStap(st) {
+  if (Array.isArray(st.vermogen) && typeof st.vermogen[0] === "number") return Math.round((st.vermogen[0] + st.vermogen[1]) / 2);
+  if (typeof st.vermogen === "number") return st.vermogen;
+  return null;
+}
+function hellingVanStap(st) {
+  const m = String(st.naam || "").match(/helling\s*(\d+(?:[.,]\d)?)\s*%/i);
+  return m ? parseFloat(m[1].replace(",", ".")) : null;
+}
+function plat(stappen, uit = [], ronde = "") {
+  for (const st of stappen || []) {
+    if (st.herhaal && st.stappen) {
+      for (let i = 1; i <= st.herhaal; i++) plat(st.stappen, uit, (ronde ? ronde + " · " : "") + i + "/" + st.herhaal);
+    } else {
+      uit.push({
+        naam: st.naam || st.intensiteit || "Stap", ronde,
+        intensiteit: st.intensiteit || "actief",
+        sec: duurSec(st.duur), meter: afstandM(st.afstand),
+        kmh: snelheidVanStap(st), helling: hellingVanStap(st),
+        weerstand: weerstandVanStap(st), watt: vermogenVanStap(st),
+        hartslag: Array.isArray(st.hartslag) ? st.hartslag.join("–") : null
+      });
+    }
+  }
+  return uit;
+}
+function doelTekst(s) {
+  const d = [];
+  if (s.kmh) d.push(komma(s.kmh) + " km/u");
+  if (s.helling != null) d.push(komma(s.helling, 0) + "%");
+  if (s.weerstand != null) d.push("weerstand " + s.weerstand);
+  if (s.watt != null) d.push(s.watt + " W");
+  if (s.hartslag) d.push("hs " + s.hartslag);
+  return d.join(" · ") || "vrij";
+}
+const duurTekst = (s) => s.sec != null ? mmss(s.sec) : s.meter != null ? (s.meter >= 1000 ? komma(s.meter / 1000) + " km" : s.meter + " m") : "lap";
+
+// ======================================================================
+//  Programma
+// ======================================================================
+const WORKOUTS = (window.WORKOUTS || []).slice().sort((a, b) => (b.datum || "").localeCompare(a.datum || ""));
+const vandaag = new Date().toISOString().slice(0, 10);
+const dagNaam = (iso) => iso ? new Date(iso + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" }) : "";
+function isBand(w) { return /loopband/i.test(w.naam) || w.sport === "loopband"; }
+function isCross(w) { return /crosstrainer|elliptical/i.test(w.naam) || w.sport === "crosstrainer"; }
+
+function toonLijst() {
+  const lijst = $("lijst");
+  lijst.innerHTML = "";
+  const komend = WORKOUTS.filter((w) => (w.datum || "") >= vandaag).reverse();
+  const eerder = WORKOUTS.filter((w) => (w.datum || "") < vandaag);
+  const groep = (titel, items) => {
+    if (!items.length) return;
+    const h = document.createElement("h2"); h.textContent = titel; lijst.appendChild(h);
+    for (const w of items) {
+      const stappen = plat(w.stappen);
+      const tot = stappen.reduce((a, s) => a + (s.sec || 0), 0);
+      const b = document.createElement("button");
+      b.className = "workout" + (w.datum === vandaag ? " vandaag" : "");
+      b.innerHTML = `<div class="zacht">${dagNaam(w.datum)}${w.datum === vandaag ? " · vandaag" : ""}${isBand(w) ? '<span class="label">loopband</span>' : ""}${isCross(w) ? '<span class="label">crosstrainer</span>' : ""}</div>
+        <div style="font-weight:600"></div><div class="zacht">${stappen.length} stappen · ${mmss(tot)}</div>`;
+      b.children[1].textContent = w.naam.replace(/^\d{6}\s*/, "");
+      b.onclick = () => toonDetail(w);
+      lijst.appendChild(b);
+    }
+  };
+  groep("Komend", komend);
+  groep("Eerder", eerder);
+  if (!WORKOUTS.length) lijst.innerHTML = '<p class="zacht">Geen workouts gevonden (data.js).</p>';
+}
+
+let gekozen = null;
+function toonDetail(w) {
+  gekozen = w;
+  const stappen = plat(w.stappen);
+  $("detNaam").textContent = w.naam.replace(/^\d{6}\s*/, "");
+  $("detInfo").textContent = dagNaam(w.datum) + " · " + stappen.length + " stappen · " + mmss(stappen.reduce((a, s) => a + (s.sec || 0), 0));
+  $("detToel").textContent = w.toelichting || "Geen toelichting.";
+  const box = $("detStappen"); box.innerHTML = "";
+  for (const s of stappen) {
+    const r = document.createElement("div"); r.className = "stap";
+    r.innerHTML = "<span></span><span class='zacht' style='text-align:right;white-space:nowrap'></span>";
+    r.children[0].textContent = s.naam + (s.ronde ? " (" + s.ronde + ")" : "");
+    r.children[1].textContent = duurTekst(s) + " · " + doelTekst(s);
+    box.appendChild(r);
+  }
+  wissel("tabDetail");
+}
+$("terug").onclick = () => wissel("tabProgramma");
+$("detStart").onclick = () => { kiesTraining(gekozen); wissel("tabTraining"); };
+
+// ======================================================================
+//  Tabs
+// ======================================================================
+function wissel(id) {
+  for (const s of ["tabProgramma", "tabDetail", "tabTraining", "tabMeer"]) $(s).classList.toggle("verborgen", s !== id);
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("actief", b.dataset.tab === id || (id === "tabDetail" && b.dataset.tab === "tabProgramma")));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => wissel(b.dataset.tab)));
+
+// ======================================================================
+//  Loopband: i-Running / iConsole+ via ISSC UART
+// ======================================================================
+const UART_SVC = "49535343-fe7d-4ae5-8fa9-9fafd205e455";
+const UART_RX = "49535343-1e4d-4bd9-ba61-23c647249616";  // notify
+const UART_TX = "49535343-8841-43f4-a8d4-ecbe34729bb3";  // write
+const ID = [0x01, 0xd3];
+function frame(cmd, data = []) {
+  const b = [0xf0, cmd, ...ID, ...data];
+  b.push(b.reduce((a, x) => a + x, 0) & 0xff);
+  return new Uint8Array(b);
+}
+const INIT = [
+  [0xf0, 0xa0, 0x01, 0x01, 0x92], [0xf0, 0xa5, 0x01, 0xd3, 0x04, 0x6d], [0xf0, 0xa0, 0x01, 0xd3, 0x64],
+  [0xf0, 0xa1, 0x01, 0xd3, 0x65], [0xf0, 0xa0, 0x01, 0xd3, 0x64], [0xf0, 0xa1, 0x01, 0xd3, 0x65],
+  [0xf0, 0xa0, 0x01, 0xd3, 0x64], [0xf0, 0xa0, 0x01, 0xd3, 0x64],
+  [0xf0, 0xa3, 0x01, 0xd3, 0x01, 0x15, 0x01, 0x02, 0x51, 0x01, 0x51, 0x23],
+  [0xf0, 0xa4, 0x01, 0xd3, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x73],
+  [0xf0, 0xaf, 0x01, 0xd3, 0x02, 0x75]
+].map((a) => new Uint8Array(a));
+// Korte begroeting zoals de officiële iConsole-app (opname TX90, QZ PR #5424).
+const INIT_KORT = [
+  [0xf0, 0xa0, 0x00, 0x00, 0x90], [0xf0, 0xa0, 0x01, 0xd3, 0x64], [0xf0, 0xa1, 0x01, 0xd3, 0x65]
+].map((a) => new Uint8Array(a));
+
+// Kandidaten voor "snelheid instellen" (onbekend). v = km/u x 10, gecodeerd zoals de telemetrie: (v/100)+1, (v%100)+1.
+// Getest 28-11: A6 (2 bytes) wordt genegeerd, geen B6-bevestiging.
+const hiLo = (v) => [Math.floor(v / 100) + 1, (v % 100) + 1];
+// Getest 28-11: AC [helling+1, hi, lo] wordt bevestigd (BC) maar de snelheid verandert niet.
+const heelTiende = (v) => [Math.floor(v / 10) + 1, (v % 10) + 1];
+const SNEL_FORMATEN = {
+  AC_IT: { naam: "AC helling + km/u + tiende", maak: (v, h) => frame(0xac, [h + 1, ...heelTiende(v)]) },
+  AC_R: { naam: "AC snelheid + helling", maak: (v, h) => frame(0xac, [...hiLo(v), h + 1]) },
+  A6_1: { naam: "A6 één byte (km/u x10 + 1)", maak: (v, h) => frame(0xa6, [Math.min(254, v) + 1]) },
+  A6_FIETS: { naam: "A6 met adres 01 01 (fietsvorm)", maak: (v, h) => { const b = [0xf0, 0xa6, 0x01, 0x01, Math.min(254, v) + 1]; b.push(b.reduce((a, x) => a + x, 0) & 0xff); return new Uint8Array(b); } },
+  A7: { naam: "A7 snelheid", maak: (v, h) => frame(0xa7, hiLo(v)) },
+  A9: { naam: "A9 snelheid", maak: (v, h) => frame(0xa9, hiLo(v)) },
+  AD: { naam: "AD snelheid", maak: (v, h) => frame(0xad, hiLo(v)) },
+  AC: { naam: "AC helling + snelheid (getest: bevestigd, geen effect)", maak: (v, h) => frame(0xac, [h + 1, ...hiLo(v)]) },
+  A6: { naam: "A6 twee bytes (getest: genegeerd)", maak: (v, h) => frame(0xa6, hiLo(v)) }
+};
+
+// ======================================================================
+//  Programma: workout -> 20 blokken (snelheid, helling, duur) -> frames
+//  Formaat uit QZ PR #5424 (Cardiostrong TX90, zelfde console-id 01 D3), op hardware getest.
+// ======================================================================
+const SLOTS = 20;
+function maakProgramma(stappen) {
+  if (!stappen.length) return { fout: "Geen stappen." };
+  if (stappen.length > SLOTS) return { fout: "Te veel stappen (" + stappen.length + "); de console kan er hooguit " + SLOTS + " aan." };
+  const slots = [];
+  for (const s of stappen) {
+    if (s.sec == null) return { fout: "Stap '" + s.naam + "' is niet op tijd; de console kent alleen blokken op tijd." };
+    if (!s.kmh) return { fout: "Stap '" + s.naam + "' heeft geen snelheid (zet 'x,x km/u' in de naam)." };
+    slots.push({ sec: Math.round(s.sec), kmh: Math.round(s.kmh * 10) / 10, helling: Math.max(0, Math.round(s.helling || 0)) });
+  }
+  let totaal = slots.reduce((a, s) => a + s.sec, 0);
+  let opmerking = "";
+  if (totaal % 60) {
+    const extra = 60 - (totaal % 60);
+    slots[slots.length - 1].sec += extra;
+    totaal += extra;
+    opmerking = "Laatste stap " + extra + " s verlengd tot een hele minuut.";
+  }
+  // Langste blok splitsen tot er 20 zijn (grenzen en doelen blijven gelijk).
+  while (slots.length < SLOTS) {
+    let i = 0;
+    slots.forEach((s, j) => { if (s.sec > slots[i].sec) i = j; });
+    if (slots[i].sec < 2) return { fout: "Training te kort om in 20 blokken te verdelen." };
+    const a = Math.floor(slots[i].sec / 2);
+    slots.splice(i, 1, { ...slots[i], sec: slots[i].sec - a }, { ...slots[i], sec: a });
+  }
+  const minuten = totaal / 60;
+  if (minuten < 1 || minuten > 253) return { fout: "Totale duur moet tussen 1 en 253 minuten liggen." };
+  if (slots.some((s) => s.sec / 60 > 253)) return { fout: "Een blok is te lang." };
+  if (slots.some((s) => s.kmh > 18)) return { fout: "Snelheid boven 18 km/u." };
+  return { slots, minuten, opmerking };
+}
+function programmaFrames(p) {
+  const sn = (k) => { const v = Math.round(k * 10); return [Math.floor(v / 100) + 1, (v % 100) + 1]; };
+  const du = (s) => [Math.floor(s / 60) + 1, (s % 60) + 1];
+  const s = p.slots;
+  return [
+    frame(0xa3, [0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01]),
+    frame(0xa4, [p.minuten + 1, ...Array(10).fill(0x01)]),
+    frame(0xa6, s.slice(0, 10).flatMap((x) => sn(x.kmh))),
+    frame(0xa7, s.slice(10, 20).flatMap((x) => sn(x.kmh))),
+    frame(0xa8, s.map((x) => x.helling + 1)),
+    frame(0xa9, s.slice(0, 10).flatMap((x) => du(x.sec))),
+    frame(0xaa, s.slice(10, 20).flatMap((x) => du(x.sec))),
+    frame(0xaf, [0x02])
+  ];
+}
+// Veilig testprogramma: 2 minuten, eerst 2,0 dan 3,0 km/u, helling 0.
+function testProgramma() {
+  const slots = [];
+  for (let i = 0; i < SLOTS; i++) slots.push({ sec: 6, kmh: i < 10 ? 2.0 : 3.0, helling: 0 });
+  return { slots, minuten: 2, opmerking: "" };
+}
+
+// Uitgebreide test: 4 minuten, 20 blokken van 12 s, snelheid 2,0-4,0 km/u en helling 0-3%.
+const TEST_SNEL = [2.0, 2.5, 3.0, 3.5, 4.0, 3.5, 3.0, 2.5, 2.0, 2.5, 3.0, 3.5, 4.0, 3.0, 2.0, 3.0, 4.0, 3.0, 2.5, 2.0];
+const TEST_HELL = [0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 1, 1, 0, 0, 1, 2, 3, 2, 1, 0];
+function testProgrammaLang() {
+  return { slots: TEST_SNEL.map((k, i) => ({ sec: 12, kmh: k, helling: TEST_HELL[i] })), minuten: 4, opmerking: "", isTest: true };
+}
+// Automatische controle: per blok de laatste meting (laatste 3 s van het blok) vergelijken met het doel.
+const controle = {
+  actief: null, metingen: [],
+  begin(p) { this.actief = p; this.metingen = p.slots.map(() => null); log("TEST gestart: " + p.slots.length + " blokken"); },
+  meet() {
+    const p = this.actief;
+    if (!p || !band.motor || band.tijd == null) return;
+    const verstreken = p.minuten * 60 - band.tijd;
+    let t = 0;
+    for (let i = 0; i < p.slots.length; i++) {
+      const eind = t + p.slots[i].sec;
+      if (verstreken < eind) {
+        if (eind - verstreken <= 3) this.metingen[i] = { snel: band.snelheid, hell: band.helling };
+        return;
+      }
+      t = eind;
+    }
+  },
+  rapport() {
+    const p = this.actief; if (!p) return;
+    this.actief = null;
+    let snelGoed = 0, hellGoed = 0, gemeten = 0;
+    const regels = p.slots.map((s, i) => {
+      const m = this.metingen[i];
+      if (!m) return "blok " + (i + 1) + ": geen meting";
+      gemeten++;
+      const sOk = Math.abs(m.snel - s.kmh) <= 0.15, hOk = Math.abs(m.hell - s.helling) < 0.5;
+      if (sOk) snelGoed++; if (hOk) hellGoed++;
+      return "blok " + (i + 1) + ": snelheid " + komma(m.snel) + "/" + komma(s.kmh) + (sOk ? " ✓" : " ✗") + ", helling " + m.hell + "/" + s.helling + (hOk ? " ✓" : " ✗");
+    });
+    const kop = "TESTRAPPORT: snelheid " + snelGoed + "/" + p.slots.length + " goed, helling " + hellGoed + "/" + p.slots.length + " goed (" + gemeten + " blokken gemeten)";
+    log(kop); regels.forEach((r) => log("  " + r));
+    $("testProgUitslag").textContent = kop + ". Details staan in het log.";
+    melding(kop);
+    spreek("Test klaar. Snelheid " + snelGoed + " van " + p.slots.length + " goed, helling " + hellGoed + " van " + p.slots.length + " goed");
+  }
+};
+
+const band = {
+  dev: null, tx: null, verbonden: false, initKlaar: false, klaar: false,
+  snelheid: null, afstand: null, helling: null, tijd: null,
+  rij: Promise.resolve(), poll: null, buf: [], lopend: false,
+  async verbind() {
+    if (!navigator.bluetooth) return;
+    zetBand("bezig", "Loopband zoeken…");
+    try {
+      this.dev = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: "i-Running" }, { namePrefix: "I-RUNNING" }],
+        optionalServices: [UART_SVC]
+      });
+      this.dev.addEventListener("gattserverdisconnected", () => this.verbroken());
+      await this.koppel();
+    } catch (e) {
+      log("BAND fout: " + e.message);
+      zetBand("", "Loopband niet verbonden");
+    }
+  },
+  async koppel() {
+    zetBand("bezig", "Verbinden met " + this.dev.name + "…");
+    const server = await this.dev.gatt.connect();
+    const svc = await server.getPrimaryService(UART_SVC);
+    this.tx = await svc.getCharacteristic(UART_TX);
+    const rx = await svc.getCharacteristic(UART_RX);
+    rx.addEventListener("characteristicvaluechanged", (ev) => this.ontvang(new Uint8Array(ev.target.value.buffer)));
+    await rx.startNotifications();
+    this.verbonden = true;
+    zetBand("bezig", "Begroeten…");
+    log("BAND verbonden: " + this.dev.name);
+    const kort = opslag.lees("initKort", true);
+    log("Begroeting: " + (kort ? "kort (iConsole-app)" : "volledig (QZ)"));
+    for (const f of (kort ? INIT_KORT : INIT)) { await this.stuur(f); await wacht(400); }
+    this.initKlaar = true;
+    zetBand("ok", "Loopband verbonden");
+    clearInterval(this.poll);
+    // Niet opstapelen: pas een nieuwe poll als de vorige verstuurd is.
+    let wachtend = false;
+    this.poll = setInterval(() => {
+      if (!this.verbonden || wachtend || this.uploaden) return;
+      wachtend = true;
+      this.stuur(frame(0xa2)).finally(() => (wachtend = false));
+    }, 400);
+  },
+  stuur(b) {
+    this.rij = this.rij.then(async () => {
+      if (!this.tx) return;
+      if (b[1] !== 0xa2) log("TX " + hex(b));   // polls niet loggen, die overspoelen het log
+      try {
+        if (this.tx.writeValueWithResponse) await this.tx.writeValueWithResponse(b);
+        else await this.tx.writeValue(b);
+      } catch (e) { log("TX fout: " + e.message); }
+    });
+    return this.rij;
+  },
+  laatsteRx: "", herhaald: 0, telemetrie: "",
+  ontvang(w) {
+    // Alles loggen; identieke herhalingen samenvatten.
+    const h = hex(w);
+    if (h === this.laatsteRx) { this.herhaald++; }
+    else {
+      if (this.herhaald) log("   (vorige " + this.herhaald + "x herhaald)");
+      this.herhaald = 0; this.laatsteRx = h; log("RX " + h);
+    }
+    // Bevestigingen (F0 Bx 01 D3, behalve B2) kunnen midden in een bericht staan.
+    for (let i = 0; i + 3 < w.length; i++) {
+      if (w[i] === 0xf0 && w[i + 1] >= 0xb0 && w[i + 1] <= 0xbf && w[i + 1] !== 0xb2 && w[i + 2] === 0x01 && w[i + 3] === 0xd3) {
+        this.laatsteAck = { cmd: w[i + 1], tijd: Date.now() };
+        const r = this.ackWachter;
+        if (r && r.cmd === w[i + 1]) { this.ackWachter = null; r.klaar(true); }
+      }
+    }
+    // De console stuurt soms een afgebroken begin voor het echte frame
+    // ("F0 B2 01 D3 02 B2 01 D3 02 01 ..."). Daarom het LAATSTE "B2 01 D3" zoeken
+    // met 15 bytes erachter, en de checksum controleren.
+    this.buf.push(...w);
+    if (this.buf.length > 80) this.buf = this.buf.slice(-40);
+    let b = null;
+    for (let i = this.buf.length - 18; i >= 0; i--) {
+      if (this.buf[i] === 0xb2 && this.buf[i + 1] === 0x01 && this.buf[i + 2] === 0xd3) {
+        const kandidaat = [0xf0, ...this.buf.slice(i, i + 18)];
+        const som = kandidaat.slice(0, 18).reduce((a, x) => a + x, 0) & 0xff;
+        if (som === kandidaat[18]) { b = kandidaat; this.buf = this.buf.slice(i + 18); break; }
+      }
+    }
+    if (!b) return;
+    this.telemetrie = hex(b);
+    $("telemetrie").textContent = this.telemetrie;
+    const m = (x) => Math.max(0, x - 1);
+    this.tijd = m(b[4]) + m(b[5]) * 60;
+    this.afstand = (m(b[6]) * 100 + m(b[7])) / 100;
+    this.snelheid = (m(b[12]) * 100 + m(b[13])) / 10;
+    this.helling = m(b[14]);
+    // Status (bytes 15-17). DTM3500i gezien 28-11 en TX90 (QZ PR #5424):
+    //   03 04 02  stand-by / virtuele run (motor stil)        DTM3500i
+    //   04 04 02  stand-by                                     TX90
+    //   03 02 02  klaar om te starten (programma of START)     beide
+    //   03 02 03  loopt                                        DTM3500i
+    //   03 04 03  loopt                                        TX90
+    //   04 04 03  gepauzeerd                                   TX90
+    const status = hex([b[15], b[16], b[17]]);
+    const motor = b[15] === 0x03 && b[17] === 0x03;
+    const klaar = b[15] === 0x03 && b[16] === 0x02 && b[17] === 0x02;
+    if (status !== this.status) log("BAND status " + status + (motor ? " (loopt)" : klaar ? " (klaar om te starten)" : " (stil)"));
+    this.status = status;
+    this.klaar = klaar;
+    if (motor !== this.motor) {
+      this.motor = motor;
+      bandMotorVeranderd(motor);
+      if (!motor && controle.actief) controle.rapport();
+    }
+    controle.meet();
+    if (klaar && this.opKlaar) { const f = this.opKlaar; this.opKlaar = null; f(); }
+    toonLive();
+  },
+  // Schrijft een frame direct (buiten de wachtrij om); 25 bytes gaan als 20 + 5.
+  async schrijfDirect(b) {
+    log("TX " + hex(b));
+    const delen = b.length > 20 ? [b.slice(0, 20), b.slice(20)] : [b];
+    for (const d of delen) {
+      if (this.tx.writeValueWithResponse) await this.tx.writeValueWithResponse(d);
+      else await this.tx.writeValue(d);
+    }
+  },
+  wachtOpAck(cmd, ms) {
+    return new Promise((klaar) => {
+      this.ackWachter = { cmd, klaar };
+      setTimeout(() => { if (this.ackWachter && this.ackWachter.cmd === cmd) { this.ackWachter = null; klaar(false); } }, ms);
+    });
+  },
+  // Programma uploaden zoals de officiële iConsole-app (QZ PR #5424): A3 A4 A6 A7 A8 A9 AA AF.
+  async uploadProgramma(frames) {
+    if (!this.initKlaar) throw new Error("loopband niet verbonden");
+    this.uploaden = true;
+    try {
+      await this.rij;               // lopende polls eerst afmaken
+      await wacht(300);
+      for (const f of frames) {
+        const ack = f[1] | 0x10;
+        let ok = false;
+        for (let poging = 1; poging <= 2 && !ok; poging++) {
+          const w = this.wachtOpAck(ack, 3000);
+          await this.schrijfDirect(f);
+          ok = await w;
+          if (!ok) log("Geen bevestiging " + ack.toString(16).toUpperCase() + " (poging " + poging + ")");
+        }
+        if (!ok) throw new Error("console bevestigde " + f[1].toString(16).toUpperCase() + " niet");
+      }
+      log("PROGRAMMA geladen");
+      return true;
+    } finally {
+      this.uploaden = false;
+    }
+  },
+  start() { log("BAND start"); this.laatsteStart = Date.now(); return this.stuur(frame(0xa5, [0x02])); },
+  stop() { log("BAND stop"); return this.stuur(frame(0xa5, [0x04])); },
+  zetHelling(p) {
+    p = Math.max(0, Math.min(15, Math.round(p)));
+    log("BAND helling " + p);
+    // QZ: F0 AC 01 D3 <helling+1> 64 64 <chk>
+    return this.stuur(frame(0xac, [p + 1, 0x64, 0x64]));
+  },
+  zetSnelheid(kmh, formaat) {
+    const f = SNEL_FORMATEN[formaat];
+    if (!f) return false;
+    const v = Math.round(Math.max(0.5, Math.min(16, kmh)) * 10);
+    log("BAND snelheid " + kmh + " via " + formaat);
+    this.stuur(f.maak(v, Math.round(this.helling || 0)));
+    return true;
+  },
+  verbroken() {
+    log("BAND verbroken");
+    this.verbonden = false; this.initKlaar = false; this.tx = null;
+    clearInterval(this.poll);
+    zetBand("", "Loopband verbroken");
+  }
+};
+const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+function zetBand(st, t) { $("stipBand").className = "stip " + st; $("txtBand").textContent = t; $("knopBand").textContent = st === "ok" ? "Opnieuw" : "Verbind"; }
+
+// ======================================================================
+//  Crosstrainer: FTMS (0x1826) met Control Point (0x2AD9)
+// ======================================================================
+const cross = {
+  dev: null, cp: null, verbonden: false, bestuurd: false, rij: Promise.resolve(),
+  snelheid: null, afstand: null, cadans: null, weerstand: null, vermogen: null, hartslag: null,
+  async verbind() {
+    if (!navigator.bluetooth) return;
+    zetCross("bezig", "Crosstrainer zoeken…");
+    try {
+      this.dev = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [0x1826] }, { namePrefix: "E35" }],
+        optionalServices: [0x1826]
+      });
+      this.dev.addEventListener("gattserverdisconnected", () => {
+        this.verbonden = false; this.bestuurd = false; this.cp = null;
+        zetCross("", "Crosstrainer verbroken"); log("CROSS verbroken"); knoppen();
+      });
+      zetCross("bezig", "Verbinden met " + (this.dev.name || "crosstrainer") + "…");
+      const svc = await (await this.dev.gatt.connect()).getPrimaryService(0x1826);
+      const data = await svc.getCharacteristic(0x2ace);
+      data.addEventListener("characteristicvaluechanged", (ev) => this.leesData(new Uint8Array(ev.target.value.buffer)));
+      await data.startNotifications();
+      try {
+        const st = await svc.getCharacteristic(0x2ada);
+        st.addEventListener("characteristicvaluechanged", (ev) => log("CROSS status " + hex(new Uint8Array(ev.target.value.buffer))));
+        await st.startNotifications();
+      } catch (e) { log("CROSS geen status: " + e.message); }
+      this.cp = await svc.getCharacteristic(0x2ad9);
+      this.cp.addEventListener("characteristicvaluechanged", (ev) => this.antwoord(new Uint8Array(ev.target.value.buffer)));
+      await this.cp.startNotifications();
+      this.verbonden = true;
+      log("CROSS verbonden: " + this.dev.name);
+      zetCross("bezig", "Besturing vragen…");
+      await this.stuur([0x00]);
+      knoppen();
+    } catch (e) { log("CROSS fout: " + e.message); zetCross("", "Crosstrainer niet verbonden"); }
+  },
+  stuur(arr) {
+    const b = new Uint8Array(arr);
+    this.rij = this.rij.then(async () => {
+      if (!this.cp) return;
+      log("CROSS TX " + hex(b));
+      try { await (this.cp.writeValueWithResponse ? this.cp.writeValueWithResponse(b) : this.cp.writeValue(b)); }
+      catch (e) { log("CROSS TX fout: " + e.message); }
+    });
+    return this.rij;
+  },
+  antwoord(w) {
+    log("CROSS RX " + hex(w));
+    if (w[0] !== 0x80 || w.length < 3) return;
+    const ok = w[2] === 0x01;
+    const namen = { 0: "Besturing", 4: "Weerstand", 5: "Vermogen", 7: "Start", 8: "Stop" };
+    if (w[1] === 0x00) {
+      this.bestuurd = ok;
+      zetCross(ok ? "ok" : "bezig", ok ? "Crosstrainer verbonden" : "Crosstrainer: besturing geweigerd");
+    } else if (!ok) {
+      log((namen[w[1]] || "Opdracht " + w[1]) + " geweigerd (code " + w[2] + ")");
+    }
+  },
+  leesData(w) {
+    if (w.length < 3) return;
+    const v = w[0] | (w[1] << 8) | (w[2] << 16);
+    let i = 3;
+    const past = (n) => i + n <= w.length;
+    const u16 = () => w[i] | (w[i + 1] << 8);
+    const s16 = () => { const x = u16(); return x >= 32768 ? x - 65536 : x; };
+    if (!(v & 0x1)) { if (past(2)) this.snelheid = u16() / 100; i += 2; }
+    if (v & 0x2) i += 2;
+    if (v & 0x4) { if (past(3)) this.afstand = (w[i] | (w[i + 1] << 8) | (w[i + 2] << 16)) / 1000; i += 3; }
+    if (v & 0x8) { if (past(2)) this.cadans = u16(); i += 4; }
+    if (v & 0x10) i += 2;
+    if (v & 0x20) i += 4;
+    if (v & 0x40) i += 4;
+    if (v & 0x80) { if (past(2)) this.weerstand = s16(); i += 2; }
+    if (v & 0x100) { if (past(2)) this.vermogen = s16(); i += 2; }
+    if (v & 0x200) i += 2;
+    if (v & 0x400) i += 5;
+    if (v & 0x800) { if (past(1)) this.hartslag = w[i]; i += 1; }
+    toonLive();
+  },
+  start() { return this.stuur([0x07]); },
+  stop() { return this.stuur([0x08, 0x01]); },
+  pauze() { return this.stuur([0x08, 0x02]); },
+  // FTMS: weerstand als uint8 met resolutie 0,1
+  zetWeerstand(n) { n = Math.max(1, Math.min(25, Math.round(n))); log("CROSS weerstand " + n); return this.stuur([0x04, n * 10]); },
+  zetVermogen(w) { w = Math.max(0, Math.round(w)); log("CROSS vermogen " + w); return this.stuur([0x05, w & 0xff, (w >> 8) & 0xff]); },
+  weerstandNiveau() { return this.weerstand == null ? null : (this.weerstand >= 30 ? Math.round(this.weerstand / 10) : this.weerstand); }
+};
+function zetCross(st, t) { $("stipCross").className = "stip " + st; $("txtCross").textContent = t; $("knopCross").textContent = st === "ok" ? "Opnieuw" : "Verbind"; }
+
+// ======================================================================
+//  Hartslag (Venu 3: "Hartslag uitzenden")
+// ======================================================================
+const hr = {
+  dev: null, waarde: null, tijd: 0,
+  async verbind() {
+    if (!navigator.bluetooth) return;
+    zetHr("bezig", "Hartslag zoeken…");
+    try {
+      // Garmin zet de hartslagdienst niet altijd in de advertentie; daarom ook op naam zoeken.
+      this.dev = await navigator.bluetooth.requestDevice({
+        filters: [{ services: ["heart_rate"] }, { namePrefix: "Venu" }, { namePrefix: "Forerunner" }, { namePrefix: "HRM" }],
+        optionalServices: ["heart_rate"]
+      });
+      this.dev.addEventListener("gattserverdisconnected", () => { zetHr("", "Hartslag verbroken"); this.waarde = null; });
+      const s = await this.dev.gatt.connect();
+      const c = await (await s.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+      c.addEventListener("characteristicvaluechanged", (ev) => {
+        const d = ev.target.value;
+        this.waarde = (d.getUint8(0) & 1) ? d.getUint16(1, true) : d.getUint8(1);
+        this.tijd = Date.now();
+        toonLive();
+      });
+      await c.startNotifications();
+      zetHr("ok", "Hartslag: " + (this.dev.name || "verbonden"));
+    } catch (e) {
+      log("HR fout: " + e.name + " " + e.message);
+      const geenDienst = /service|NotFound/i.test(e.message) && this.dev;
+      zetHr("", geenDienst ? "Horloge gevonden, maar zendt geen hartslag uit" : "Hartslag: " + e.message);
+    }
+  }
+};
+function zetHr(st, t) { $("stipHr").className = "stip " + st; $("txtHr").textContent = t; }
+
+// ======================================================================
+//  Training
+// ======================================================================
+const tr = { workout: null, stappen: [], i: 0, loopt: false, gestart: false, totaal: 0, inStap: 0, stapStartAfst: 0, laatst: 0, timer: null };
+const instelling = {
+  get spraak() { return $("optSpraak").checked; },
+  get helling() { return $("optHelling").checked; },
+  get formaat() { return opslag.lees("snelFormaat", null); }
+};
+
+function kiesTraining(w) {
+  tr.workout = w; tr.stappen = plat(w.stappen); tr.i = 0; tr.totaal = 0; tr.inStap = 0; tr.loopt = false; tr.gestart = false;
+  $("geenTraining").classList.add("verborgen");
+  $("stapKaart").classList.remove("verborgen");
+  knoppen(); toonStap();
+}
+
+function spreek(t) {
+  if (!instelling.spraak || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = "nl-NL"; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+function piep() {
+  try {
+    const ctx = piep.ctx || (piep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.2, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    o.start(); o.stop(ctx.currentTime + 0.25);
+  } catch (e) {}
+}
+
+function pasStapToe(aankondigen, nieuweStap = true) {
+  const s = tr.stappen[tr.i];
+  if (!s) return;
+  if (nieuweStap) {
+    tr.inStap = 0;
+    tr.stapStartAfst = band.afstand || 0;
+  }
+  let zin = s.naam;
+  if (cross.bestuurd && tr.loopt) {
+    if (s.watt != null) cross.zetVermogen(s.watt);
+    else if (s.weerstand != null) cross.zetWeerstand(s.weerstand);
+  }
+  if (band.initKlaar && tr.loopt) {
+    if (band.programma) {
+      // De console voert het programma zelf uit; alleen aankondigen.
+      if (s.kmh) zin += ". Band gaat naar " + komma(s.kmh) + " kilometer per uur";
+    } else {
+      if (s.helling != null && instelling.helling) band.zetHelling(s.helling);
+      if (s.kmh) zin += ". Zet de band op " + komma(s.kmh) + " kilometer per uur";
+    }
+  }
+  if (aankondigen) { piep(); spreek(zin); }
+  toonStap();
+}
+
+function melding(t) { $("progStatus").textContent = t; }
+
+async function start() {
+  if (band.initKlaar && !band.motor) {
+    // De app kan de motor niet zelf starten; dat doet de console (START-knop of geladen programma).
+    tr.wachtOpMotor = true;
+    if (band.programma && band.klaar) {
+      melding("Band start over 3 seconden…");
+      spreek("Band start over 3 seconden");
+      await wacht(3000);
+      if (tr.wachtOpMotor) band.start();
+    } else {
+      melding("Druk nu op START op de console. De training begint zodra de band loopt.");
+      spreek("Druk op start op de loopband");
+    }
+    knoppen();
+    return;
+  }
+  beginLopen();
+}
+
+function bandMotorVeranderd(loopt) {
+  setTimeout(knoppen, 0);
+  if (loopt) {
+    if (tr.wachtOpMotor || (tr.workout && !tr.gestart)) { tr.wachtOpMotor = false; melding(band.programma ? "Programma loopt." : "Band loopt."); beginLopen(); }
+    else if (tr.gestart && !tr.loopt) { melding("Band loopt weer."); beginLopen(); }
+  } else if (tr.loopt) {
+    tr.loopt = false;
+    clearInterval(tr.timer);
+    melding("Band staat stil; training gepauzeerd.");
+    spreek("Band gestopt. Training gepauzeerd");
+    knoppen();
+  }
+}
+
+async function beginLopen() {
+  if (!tr.workout) { tr.stappen = []; }
+  const eersteKeer = !tr.gestart;
+  if (eersteKeer) { tr.gestart = true; tr.stapStartAfst = band.afstand || 0; }
+  tr.loopt = true;
+  if (cross.bestuurd) await cross.start();
+  vraagWakker();
+  tr.laatst = performance.now();
+  clearInterval(tr.timer);
+  tr.timer = setInterval(tik, 250);
+  if (tr.stappen.length) {
+    // Na het aftellen van de console (ca. 3 s) de doelen van de stap sturen.
+    // De stap loopt al vanaf de start; alleen de doelen sturen en aankondigen.
+    setTimeout(() => { if (tr.loopt) pasStapToe(eersteKeer, false); }, cross.bestuurd ? 4000 : 0);
+  }
+  knoppen();
+}
+function pauze() {
+  tr.loopt = false; tr.wachtOpMotor = false;
+  clearInterval(tr.timer);
+  if (band.initKlaar && band.motor) band.stop();   // stoppen op afstand is onbewezen
+  if (cross.bestuurd) cross.pauze();
+  if (band.initKlaar && band.motor) { melding("Pauze. Loopt de band door? Druk op STOP op de console."); spreek("Pauze. Druk op stop als de band doorloopt"); }
+  else spreek("Pauze");
+  knoppen();
+}
+
+async function laadProgramma(p, autoStart) {
+  if (p.fout) { melding(p.fout); return; }
+  melding("Programma versturen…");
+  const upload = band.uploadProgramma(programmaFrames(p));
+  knoppen();
+  try {
+    await upload;
+  } catch (e) {
+    melding("Upload mislukt: " + e.message + ". Zie het log.");
+    controle.actief = null;
+    knoppen();
+    return;
+  }
+  knoppen();
+  band.programma = p;
+  melding("Programma geladen (" + p.minuten + " min" + (p.opmerking ? "; " + p.opmerking : "") + "). Wachten tot de console klaar is…");
+  const klaar = band.klaar || await new Promise((r) => { band.opKlaar = () => r(true); setTimeout(() => { if (band.opKlaar) { band.opKlaar = null; r(false); } }, 25000); });
+  if (!klaar) { melding("Console meldt geen 'klaar'. Druk op START op de console om het programma te starten."); return; }
+  if (autoStart) { await start(); }
+  else melding("Programma klaar. Druk op Start (of op START op de console).");
+}
+function stopTraining() {
+  if (!confirm("Training stoppen?")) return;
+  tr.loopt = false; tr.gestart = false;
+  clearInterval(tr.timer);
+  if (band.initKlaar) band.stop();
+  if (cross.bestuurd) cross.stop();
+  bewaarSessie();
+  spreek("Training gestopt");
+  tr.i = 0; tr.totaal = 0; tr.inStap = 0;
+  knoppen(); toonStap();
+}
+function tik() {
+  const nu = performance.now();
+  const dt = (nu - tr.laatst) / 1000; tr.laatst = nu;
+  tr.totaal += dt; tr.inStap += dt;
+  // Programmamodus: de console telt af; volg de stap op die klok.
+  if (band.programma && band.motor && band.tijd != null && tr.stappen.length && band.programma.minuten) {
+    const verstreken = band.programma.minuten * 60 - band.tijd;
+    let rest = verstreken, i = 0;
+    while (i < tr.stappen.length - 1 && tr.stappen[i].sec != null && rest >= tr.stappen[i].sec) { rest -= tr.stappen[i].sec; i++; }
+    tr.totaal = verstreken;
+    tr.inStap = rest;
+    if (i !== tr.i) { tr.i = i; pasStapToe(true, false); }
+    toonStap(); toonLive();
+    return;
+  }
+  const s = tr.stappen[tr.i];
+  if (s) {
+    let klaar = false;
+    if (s.sec != null) {
+      const rest = s.sec - tr.inStap;
+      if (rest <= 3.2 && rest > 3 - dt) piep();
+      klaar = rest <= 0;
+    } else if (s.meter != null && band.afstand != null) {
+      klaar = (band.afstand - tr.stapStartAfst) * 1000 >= s.meter;
+    }
+    if (klaar) volgende();
+  }
+  toonStap(); toonLive();
+}
+function volgende() {
+  if (tr.i < tr.stappen.length - 1) { tr.i++; pasStapToe(true); }
+  else {
+    spreek("Training klaar. Goed gedaan.");
+    tr.loopt = false; clearInterval(tr.timer);
+    if (band.initKlaar) band.stop();
+    if (cross.bestuurd) cross.stop();
+    bewaarSessie();
+    tr.i = tr.stappen.length; knoppen(); toonStap();
+  }
+}
+function vorige() { if (tr.i > 0) { tr.i--; pasStapToe(true); } }
+
+function bewaarSessie() {
+  const lijst = opslag.lees("sessies", []);
+  lijst.unshift({ datum: new Date().toISOString(), naam: tr.workout ? tr.workout.naam : "Vrij lopen", tijd: Math.round(tr.totaal), afstand: band.afstand });
+  opslag.schrijf("sessies", lijst.slice(0, 50));
+}
+
+function knoppen() {
+  $("knopStart").disabled = tr.loopt;
+  $("knopStart").textContent = tr.gestart && !tr.loopt ? "Hervat" : "Start";
+  $("knopPauze").disabled = !tr.loopt;
+  $("knopStop").disabled = !tr.gestart;
+  $("knopVolgende").disabled = !tr.gestart || !tr.stappen.length;
+  $("knopVorige").disabled = !tr.gestart || tr.i === 0;
+  $("knopProgramma").disabled = !band.initKlaar || !tr.workout || tr.loopt || band.uploaden || band.motor;
+  $("knopTestProg").disabled = !!(band.uploaden || band.motor);
+  $("knopTestLang").disabled = !!(band.uploaden || band.motor);
+  const isCrossActief = cross.verbonden && !band.verbonden;
+  $("handBand").classList.add("verborgen");   // live snelheid sturen kan deze console niet
+  $("handCross").classList.toggle("verborgen", !cross.verbonden);
+  $("sturingUitleg").textContent = isCrossActief
+    ? "Weerstand of vermogen uit de training wordt automatisch naar de crosstrainer gestuurd."
+    : band.programma
+      ? "Programma geladen: de console voert snelheid en helling zelf uit. Stoppen met de STOP-knop."
+      : "Twee manieren: laad de training als programma (de band volgt dan zelf), of druk op START op de console en zet de snelheid zelf; de app zegt wat het moet zijn.";
+}
+
+function toonStap() {
+  if (!tr.workout) return;
+  const s = tr.stappen[tr.i];
+  if (!s) {
+    $("stapTeller").textContent = "Klaar";
+    $("stapNaam").textContent = "Training afgerond";
+    $("stapRest").textContent = mmss(tr.totaal); $("stapDoel").textContent = "";
+    $("advies").classList.add("verborgen"); $("volgendeStap").textContent = ""; $("voortgang").style.width = "100%";
+    return;
+  }
+  $("stapTeller").textContent = "Stap " + (tr.i + 1) + " van " + tr.stappen.length + (s.ronde ? " · ronde " + s.ronde : "");
+  $("stapNaam").textContent = s.naam;
+  if (s.sec != null) $("stapRest").textContent = mmss(s.sec - tr.inStap);
+  else if (s.meter != null) $("stapRest").textContent = Math.max(0, Math.round(s.meter - ((band.afstand || 0) - tr.stapStartAfst) * 1000)) + " m";
+  else $("stapRest").textContent = "lap";
+  $("stapDoel").textContent = s.kmh ? komma(s.kmh) : s.watt != null ? s.watt + " W" : s.weerstand != null ? "R" + s.weerstand : (s.hartslag || "–");
+  const a = $("advies");
+  if (s.kmh && band.snelheid != null && tr.loopt) {
+    const v = s.kmh - band.snelheid;
+    a.classList.remove("verborgen");
+    if (Math.abs(v) <= 0.15) { a.className = "advies goed"; a.textContent = "Goed tempo"; }
+    else { a.className = "advies let"; a.textContent = (v > 0 ? "Omhoog " : "Omlaag ") + komma(Math.abs(v)) + " km/u"; }
+  } else a.classList.add("verborgen");
+  const totSec = tr.stappen.reduce((x, y) => x + (y.sec || 0), 0);
+  const gedaan = tr.stappen.slice(0, tr.i).reduce((x, y) => x + (y.sec || 0), 0) + Math.min(tr.inStap, s.sec || 0);
+  $("voortgang").style.width = totSec ? Math.min(100, (gedaan / totSec) * 100) + "%" : "0";
+  const n = tr.stappen[tr.i + 1];
+  $("volgendeStap").textContent = n ? "Hierna: " + n.naam + " · " + duurTekst(n) : "Laatste stap";
+}
+
+function toonLive() {
+  const vers = hr.waarde != null && Date.now() - hr.tijd < 5000;
+  $("vHr").textContent = vers ? hr.waarde : (cross.verbonden && cross.hartslag ? cross.hartslag : "-");
+  $("vTijd").textContent = mmss(tr.totaal);
+  if (cross.verbonden && !band.verbonden) {
+    $("lSnel").textContent = "Snelheid km/u"; $("vSnel").textContent = cross.snelheid != null ? komma(cross.snelheid) : "-";
+    $("lTempo").textContent = "Passen /min"; $("vTempo").textContent = cross.cadans != null ? cross.cadans : "-";
+    $("lAfst").textContent = "Vermogen W"; $("vAfst").textContent = cross.vermogen != null ? cross.vermogen : "-";
+    $("lHell").textContent = "Weerstand"; $("vHell").textContent = cross.weerstandNiveau() ?? "-";
+    return;
+  }
+  $("lSnel").textContent = "Band km/u"; $("lTempo").textContent = "Tempo /km"; $("lAfst").textContent = "Afstand km"; $("lHell").textContent = "Helling %";
+  $("vSnel").textContent = band.snelheid != null ? komma(band.snelheid) : "-";
+  $("vTempo").textContent = band.snelheid ? mmss(3600 / band.snelheid) : "-";
+  $("vAfst").textContent = band.afstand != null ? komma(band.afstand, 2) : "-";
+  $("vHell").textContent = band.helling != null ? band.helling : "-";
+  $("vTijd").textContent = mmss(tr.totaal);
+}
+
+// Scherm aan houden tijdens het lopen
+let wakker = null;
+async function vraagWakker() {
+  try { if ("wakeLock" in navigator && !wakker) { wakker = await navigator.wakeLock.request("screen"); wakker.addEventListener("release", () => (wakker = null)); } } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && tr.loopt) vraagWakker(); });
+
+// ======================================================================
+//  Knoppen
+// ======================================================================
+$("knopBand").onclick = () => band.verbind();
+$("knopHr").onclick = () => hr.verbind();
+$("knopCross").onclick = () => cross.verbind();
+$("weerPlus").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 1) + 1);
+$("weerMin").onclick = () => cross.bestuurd && cross.zetWeerstand((cross.weerstandNiveau() || 2) - 1);
+$("knopStart").onclick = start;
+function magLaden() {
+  if (band.uploaden) { melding("Er wordt al een programma verstuurd."); return false; }
+  if (band.motor) { melding("De band loopt nog. Wacht tot hij stilstaat voordat je een nieuw programma laadt."); return false; }
+  return true;
+}
+$("knopProgramma").onclick = () => {
+  if (!magLaden()) return;
+  const p = maakProgramma(tr.stappen);
+  if (!p.fout && !confirm("Programma van " + p.minuten + " minuten naar de band sturen? De console voert de snelheden daarna zelf uit. Stoppen doe je met de STOP-knop.")) return;
+  laadProgramma(p, false);
+};
+$("knopTestProg").onclick = () => {
+  if (!band.initKlaar) { $("testProgUitslag").textContent = "Verbind eerst de loopband."; return; }
+  if (!magLaden()) { $("testProgUitslag").textContent = $("progStatus").textContent; return; }
+  if (!confirm("Testprogramma: 2 minuten, 1 min 2,0 km/u en 1 min 3,0 km/u. De band start vanzelf na het laden. Sta naast de band met de sleutel erin. Doorgaan?")) return;
+  wissel("tabTraining");
+  laadProgramma(testProgramma(), true);
+};
+$("knopTestLang").onclick = () => {
+  if (!band.initKlaar) { $("testProgUitslag").textContent = "Verbind eerst de loopband."; return; }
+  if (!magLaden()) { $("testProgUitslag").textContent = $("progStatus").textContent; return; }
+  if (!confirm("Uitgebreide test: 4 minuten, snelheid 2-4 km/u, helling 0-3%. De band start vanzelf. Sta naast de band met de sleutel erin. Doorgaan?")) return;
+  const p = testProgrammaLang();
+  // Toon de test ook als training op het scherm.
+  tr.workout = { naam: "Uitgebreide test", stappen: [] };
+  tr.stappen = p.slots.map((s, i) => ({ naam: "Blok " + (i + 1) + ": " + komma(s.kmh) + " km/u, helling " + s.helling + "%", sec: s.sec, kmh: s.kmh, helling: s.helling, ronde: "" }));
+  tr.i = 0; tr.totaal = 0; tr.inStap = 0; tr.gestart = false; tr.loopt = false;
+  $("geenTraining").classList.add("verborgen"); $("stapKaart").classList.remove("verborgen");
+  wissel("tabTraining");
+  controle.begin(p);
+  laadProgramma(p, true);
+};
+$("knopPauze").onclick = pauze;
+$("knopStop").onclick = stopTraining;
+$("knopVolgende").onclick = volgende;
+$("knopVorige").onclick = vorige;
+$("snelPlus").onclick = () => handSnel(+0.5);
+$("snelMin").onclick = () => handSnel(-0.5);
+$("hellPlus").onclick = () => band.initKlaar && band.zetHelling((band.helling || 0) + 1);
+$("hellMin").onclick = () => band.initKlaar && band.zetHelling((band.helling || 0) - 1);
+function handSnel(d) {
+  if (!band.initKlaar) return;
+  if (!instelling.formaat) { alert("Snelheid sturen werkt nog niet. Test eerst een formaat bij Instellingen, of gebruik de knoppen van de console."); return; }
+  band.zetSnelheid((band.snelheid || 0) + d, instelling.formaat);
+}
+$("optSpraak").checked = opslag.lees("spraak", true);
+$("optHelling").checked = opslag.lees("helling", true);
+$("optSpraak").onchange = () => opslag.schrijf("spraak", $("optSpraak").checked);
+$("optHelling").onchange = () => opslag.schrijf("helling", $("optHelling").checked);
+$("optInitKort").checked = opslag.lees("initKort", true);
+$("optInitKort").onchange = () => opslag.schrijf("initKort", $("optInitKort").checked);
+
+// Snelheidstest
+for (const [k, f] of Object.entries(SNEL_FORMATEN)) {
+  const o = document.createElement("option"); o.value = k; o.textContent = f.naam; $("testFormaat").appendChild(o);
+}
+function toonFormaat() { $("werkendFormaat").textContent = instelling.formaat || "nog geen"; knoppen(); }
+let testStop = false;
+$("testAlles").onclick = async () => {
+  if (!band.initKlaar) { $("testUitslag").textContent = "Verbind eerst de loopband."; return; }
+  if ($("testAlles").dataset.bezig) { testStop = true; return; }
+  if (!band.snelheid) { $("testUitslag").textContent = "Start eerst de band bij Training (hij moet op 1,0 km/u lopen)."; return; }
+  $("testAlles").dataset.bezig = "1"; $("testAlles").textContent = "Stop de test"; testStop = false;
+  const uitslagen = [];
+  for (const k of Object.keys(SNEL_FORMATEN)) {
+    if (testStop || !band.initKlaar) break;
+    $("testFormaat").value = k;
+    const r = await testEen(k);
+    uitslagen.push(k + ": " + (r.gereageerd ? "REAGEERDE" : r.ack ? "bevestigd" : "genegeerd"));
+    $("testUitslag").textContent = uitslagen.join(" · ");
+    if (r.gereageerd) { $("testUitslag").textContent += " → Gevonden! Klopt het, druk op 'Deze werkt'."; break; }
+    await wacht(1000);
+  }
+  delete $("testAlles").dataset.bezig; $("testAlles").textContent = "Test alles automatisch";
+};
+$("testStuur").onclick = () => testEen($("testFormaat").value);
+async function testEen(formaat) {
+  if (!band.initKlaar) { $("testUitslag").textContent = "Verbind eerst de loopband."; return {}; }
+  const doel = Math.min(6, Math.max(1, parseFloat($("testSnel").value) || 2));
+  const voor = band.snelheid;
+  const verwacht = SNEL_FORMATEN[formaat].maak(Math.round(doel * 10), 0)[1] | 0x10;
+  const start = Date.now();
+  $("testUitslag").textContent = "Gestuurd: " + komma(doel) + " km/u. Meten…";
+  band.zetSnelheid(doel, formaat);
+  await wacht(6000);
+  const na = band.snelheid;
+  const ack = band.laatsteAck && band.laatsteAck.cmd === verwacht && band.laatsteAck.tijd >= start;
+  const gereageerd = voor != null && na != null && Math.abs(na - voor) >= 0.2;
+  const regel = "[" + formaat + "] voor " + (voor != null ? komma(voor) : "?") + " → na " + (na != null ? komma(na) : "?") + " km/u, " +
+    (ack ? "console bevestigde" : "geen bevestiging");
+  log("TEST " + regel);
+  $("testUitslag").textContent = regel + ". " +
+    (gereageerd ? "De band reageerde! Klopt dit, druk dan op 'Deze werkt'." : ack ? "Bevestigd maar geen snelheidsverandering." : "Genegeerd, probeer de volgende.");
+  return { ack, gereageerd };
+}
+$("testWerkt").onclick = () => { opslag.schrijf("snelFormaat", $("testFormaat").value); toonFormaat(); };
+$("testWis").onclick = () => { opslag.schrijf("snelFormaat", null); toonFormaat(); };
+$("logKopie").onclick = async () => {
+  try { await navigator.clipboard.writeText(logRegels.join("\n")); $("logKopie").textContent = "Gekopieerd"; } catch (e) { alert("Kopiëren lukt niet; selecteer de tekst handmatig."); }
+};
+
+// ======================================================================
+//  Start
+// ======================================================================
+if (!navigator.bluetooth) { $("geenBle").classList.remove("verborgen"); $("knopBand").disabled = true; $("knopHr").disabled = true; $("knopCross").disabled = true; }
+const VERSIE = "1.12 (28-11 17:47)";
+if (VERSIE.startsWith("__")) $("versie").textContent = "lokale versie";
+log("App versie " + VERSIE);
+toonLijst(); toonFormaat(); toonLive();
+</script>
+</body>
+</html>
